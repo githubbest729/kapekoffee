@@ -1,0 +1,1353 @@
+<!DOCTYPE html>
+<!--
+  KAPE — a daily pour  ·  an interactive 3D coffee ritual
+  Single self-contained file (Three.js is loaded from a CDN).
+
+  DEPLOYING
+  • Ready to serve as-is: rename this file to index.html and upload it to any static host
+    (GitHub Pages, Netlify, Cloudflare Pages, Vercel, plain nginx…). No build step.
+  • Before publishing, replace every "YOUR-DOMAIN.example" below with your real domain.
+
+  CUSTOM SOCIAL PREVIEW IMAGE (og:image / twitter:image)
+  • Make a 1200×630 JPG (≈ under 300 KB). A great still: open the page, let the pour finish,
+    size the browser window to roughly 1200×630 and take a screenshot.
+  • Save it as og-image.jpg in the SAME folder as index.html, then keep the meta tags below pointing at
+    https://YOUR-DOMAIN.example/og-image.jpg  (or paste any other absolute https:// image URL).
+  • Social scrapers (Facebook, X, LinkedIn, Slack, iMessage, WhatsApp) need an ABSOLUTE https URL —
+    a relative path like "og-image.jpg" will not work in og:image.
+  • After deploying, force a refresh of cached previews with the Facebook Sharing Debugger,
+    LinkedIn Post Inspector, or the X card validator.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Kape — a daily pour · Interactive 3D coffee</title>
+<meta name="theme-color" content="#24130b">
+
+<!-- ===== SEO ===== -->
+<meta name="description" content="Kape is a calming interactive 3D coffee ritual: pour a rich, steaming cup of barako-style coffee, watch the crema form, take a sip, and orbit the cup. Runs in your browser — no install.">
+<meta name="robots" content="index, follow">
+<meta name="author" content="Kape">
+<link rel="canonical" href="https://YOUR-DOMAIN.example/"><!-- TODO: your real URL -->
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>☕</text></svg>">
+
+<!-- ===== Open Graph (Facebook, LinkedIn, Slack, WhatsApp, iMessage…) ===== -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Kape">
+<meta property="og:title" content="Kape — a daily pour">
+<meta property="og:description" content="Pour, sip and orbit a steaming cup of coffee in beautiful interactive 3D. A small morning ritual for your browser.">
+<meta property="og:url" content="https://YOUR-DOMAIN.example/"><!-- TODO: your real URL -->
+<meta property="og:image" content="https://YOUR-DOMAIN.example/og-image.jpg"><!-- TODO: add og-image.jpg (1200×630) or use any absolute image URL -->
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A freshly poured cup of coffee with golden crema and rising steam, rendered in 3D">
+<meta property="og:locale" content="en_US">
+
+<!-- ===== Twitter / X Card ===== -->
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Kape — a daily pour">
+<meta name="twitter:description" content="Pour, sip and orbit a steaming cup of coffee in beautiful interactive 3D.">
+<meta name="twitter:image" content="https://YOUR-DOMAIN.example/og-image.jpg"><!-- TODO: same image as og:image -->
+<meta name="twitter:image:alt" content="A freshly poured cup of coffee with golden crema and rising steam, rendered in 3D">
+
+<!-- ===== Structured data ===== -->
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication","name":"Kape — a daily pour",
+ "description":"An interactive 3D coffee ritual: pour, sip and orbit a steaming cup of coffee in your browser.",
+ "applicationCategory":"EntertainmentApplication","operatingSystem":"Any (modern browser with WebGL)",
+ "url":"https://YOUR-DOMAIN.example/","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}
+</script>
+<style>
+  :root{
+    --cream:#f6e7cf; --gold:#e6b868; --gold-deep:#c58b3c; --ink:#2a1608;
+    --glass:rgba(255,232,200,.08); --glass-line:rgba(255,226,180,.18);
+    --font:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;font-family:var(--font);color:var(--cream);
+    background:radial-gradient(ellipse 80% 70% at 50% 42%,#5a3420 0%,#341d11 48%,#1f1009 100%);
+    -webkit-font-smoothing:antialiased}
+  /* faint film grain for warmth (inline SVG, no external assets) */
+  body::after{content:"";position:fixed;inset:0;pointer-events:none;opacity:.07;mix-blend-mode:overlay;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")}
+  /* soft warm halo behind the cup */
+  body::before{content:"";position:fixed;left:50%;top:52%;width:min(120vw,900px);height:min(90vw,700px);
+    transform:translate(-50%,-50%);pointer-events:none;
+    background:radial-gradient(closest-side,rgba(255,170,84,.20),rgba(255,150,70,.06) 55%,transparent 75%)}
+  canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none;cursor:grab}
+  canvas#gl:active{cursor:grabbing}
+  canvas#gl.hover{cursor:pointer}
+
+  /* header */
+  .brand{position:fixed;left:max(22px,env(safe-area-inset-left));top:max(20px,env(safe-area-inset-top));
+    pointer-events:none;user-select:none}
+  .brand b{display:block;font-weight:600;letter-spacing:.42em;font-size:13px;text-transform:uppercase;color:var(--gold)}
+  .brand span{display:block;margin-top:7px;font-size:12px;letter-spacing:.06em;opacity:.62}
+  .brand em{font-style:normal;opacity:.5}
+
+  /* hint + toast */
+  .hint{position:fixed;left:0;right:0;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 214px);text-align:center;
+    font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;opacity:.0;pointer-events:none;transition:opacity 1.2s ease}
+  body.ready .hint{opacity:.42}
+  body.touched .hint{opacity:0!important}
+  .toast{position:fixed;left:50%;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 232px);transform:translate(-50%,8px);
+    padding:9px 16px;border-radius:999px;background:rgba(30,16,9,.78);border:1px solid var(--glass-line);
+    backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);font-size:13px;opacity:0;pointer-events:none;
+    transition:opacity .35s,transform .35s;white-space:nowrap}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+
+  /* dock */
+  .dock{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translate(-50%,24px);
+    display:flex;flex-direction:column;align-items:center;gap:12px;opacity:0;transition:opacity 1s .4s,transform 1s .4s cubic-bezier(.2,.8,.2,1);
+    width:min(94vw,520px)}
+  body.ready .dock{opacity:1;transform:translate(-50%,0)}
+  .row{display:flex;align-items:center;justify-content:center;gap:10px}
+  button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
+  button:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+  button:disabled{cursor:default}
+
+  .cta{position:relative;min-height:56px;padding:0 34px;border-radius:999px;font-weight:650;font-size:16px;letter-spacing:.05em;
+    color:var(--ink);background:linear-gradient(180deg,#f6d79b 0%,#e0a955 55%,#c78a3b 100%);
+    box-shadow:0 10px 30px -8px rgba(230,160,70,.55),inset 0 1px 0 rgba(255,255,255,.55),inset 0 -2px 0 rgba(120,70,20,.25);
+    transition:transform .18s,box-shadow .25s,filter .25s,opacity .25s;display:inline-flex;align-items:center;gap:10px}
+  .cta:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 14px 34px -8px rgba(240,170,80,.7),inset 0 1px 0 rgba(255,255,255,.55)}
+  .cta:active:not(:disabled){transform:translateY(1px) scale(.985)}
+  .cta:disabled{opacity:.55;filter:saturate(.7)}
+  .cta.pulse{animation:pulse 2.4s ease-in-out infinite}
+  @keyframes pulse{0%,100%{box-shadow:0 10px 30px -8px rgba(230,160,70,.5),0 0 0 0 rgba(246,200,120,.35)}
+    50%{box-shadow:0 10px 30px -8px rgba(230,160,70,.7),0 0 0 12px rgba(246,200,120,0)}}
+  .ghost{min-height:56px;padding:0 24px;border-radius:999px;font-weight:550;font-size:15px;letter-spacing:.05em;
+    background:var(--glass);border:1px solid var(--glass-line);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    display:inline-flex;align-items:center;gap:9px;transition:background .25s,opacity .25s,transform .18s}
+  .ghost:hover:not(:disabled){background:rgba(255,232,200,.15)}
+  .ghost:active:not(:disabled){transform:scale(.97)}
+  .ghost:disabled{opacity:.4}
+
+  .tools{padding:6px;border-radius:999px;background:var(--glass);border:1px solid var(--glass-line);
+    backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);gap:2px}
+  .tools .sep{width:1px;height:22px;background:var(--glass-line);margin:0 6px}
+  .ico{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;color:#f1dcc0;opacity:.75;
+    transition:background .25s,color .25s,opacity .25s,transform .18s}
+  .ico:hover:not(:disabled){opacity:1;background:rgba(255,232,200,.1)}
+  .ico:active:not(:disabled){transform:scale(.92)}
+  .ico[aria-pressed="true"]{color:var(--ink);background:linear-gradient(180deg,#f3d18f,#d9a14d);opacity:1}
+  .ico:disabled{opacity:.3}
+  svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+
+  /* ===== NEW: pour progress ring (fills while pouring) ===== */
+  .cta{--p:0}
+  .cta::before{content:"";position:absolute;inset:-7px;border-radius:999px;padding:2.5px;pointer-events:none;
+    background:conic-gradient(var(--gold) calc(var(--p)*360deg),rgba(255,226,180,.16) 0);
+    -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
+    mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);
+    opacity:0;transition:opacity .6s ease}
+  .cta.pouring::before{opacity:1}
+  .cta.pouring:disabled{opacity:.92;filter:none}
+
+  /* ===== NEW: mood pills ===== */
+  .moods{gap:4px}
+  .mood{min-height:40px;padding:0 18px;border-radius:999px;font-size:12px;letter-spacing:.18em;text-transform:uppercase;
+    color:#f1dcc0;opacity:.62;border:1px solid transparent;transition:opacity .25s,color .25s,background .25s,border-color .25s}
+  .mood:hover{opacity:.95}
+  .mood[aria-pressed="true"]{opacity:1;color:var(--gold);border-color:rgba(230,184,104,.42);background:rgba(230,184,104,.09)}
+
+  /* ===== NEW: "last poured" label ===== */
+  .brand .last{opacity:0;transition:opacity 1.2s ease;font-size:11.5px;letter-spacing:.08em}
+  .brand .last.show{opacity:.62}
+
+  /* loader */
+  #loader{position:fixed;inset:0;z-index:20;display:grid;place-items:center;
+    background:radial-gradient(ellipse at 50% 45%,#4a2a18,#24130b 70%);transition:opacity .9s ease,visibility .9s}
+  body.ready #loader{opacity:0;visibility:hidden}
+  .ld{text-align:center}
+  .bean{position:relative;width:44px;height:66px;margin:0 auto;border-radius:50%;transform:rotate(24deg);
+    background:radial-gradient(ellipse at 35% 30%,#8a5733,#4a2812 60%,#2c160a);animation:bob 1.8s ease-in-out infinite;
+    box-shadow:0 14px 22px -8px rgba(0,0,0,.6)}
+  .bean::after{content:"";position:absolute;left:50%;top:6%;width:2px;height:88%;border-radius:2px;transform:translateX(-50%) scaleX(1);
+    background:linear-gradient(#1c0d05,#1c0d05);box-shadow:inset 0 0 0 1px #1c0d05;clip-path:polygon(40% 0,60% 5%,30% 30%,70% 55%,35% 80%,55% 100%,45% 100%,25% 80%,60% 55%,20% 30%)}
+  @keyframes bob{0%,100%{transform:rotate(24deg) translateY(0)}50%{transform:rotate(30deg) translateY(-8px)}}
+  .wisps{position:relative;height:46px;width:60px;margin:0 auto 6px}
+  .wisps i{position:absolute;bottom:0;width:6px;height:26px;border-radius:6px;background:linear-gradient(rgba(255,240,220,.0),rgba(255,240,220,.55));
+    filter:blur(2.5px);animation:rise 2.4s ease-in infinite;opacity:0}
+  .wisps i:nth-child(1){left:12px}.wisps i:nth-child(2){left:27px;animation-delay:.7s}.wisps i:nth-child(3){left:42px;animation-delay:1.4s}
+  @keyframes rise{0%{transform:translateY(14px) scaleX(1);opacity:0}30%{opacity:.8}100%{transform:translateY(-22px) scaleX(2.4);opacity:0}}
+  .ld p{margin:18px 0 0;font-size:12px;letter-spacing:.38em;text-transform:uppercase;color:var(--gold);opacity:.8}
+
+  /* 2D fallback */
+  #fallback{position:fixed;inset:0;display:none;place-items:center;text-align:center;padding-bottom:150px}
+  #fallback.on{display:grid}
+  #fallback svg{width:min(78vw,380px);height:auto;overflow:visible}
+  #fallback p{margin:6px 0 0;font-size:12px;opacity:.5;letter-spacing:.06em}
+  #fbCoffee{transition:transform 4.2s cubic-bezier(.4,.1,.3,1);transform:translateY(84px)}
+  .fbsteam{fill:none;stroke:rgba(255,240,220,.55);stroke-width:3;stroke-linecap:round;opacity:0;animation:fbs 3.2s ease-in-out infinite}
+  .fbsteam:nth-of-type(2){animation-delay:1s}.fbsteam:nth-of-type(3){animation-delay:2s}
+  @keyframes fbs{0%{transform:translateY(8px);opacity:0}35%{opacity:.7}100%{transform:translateY(-26px);opacity:0}}
+  #fallback.empty .fbsteam{display:none}
+
+  @media (max-width:520px){
+    .cta{padding:0 26px}.ghost{padding:0 20px}.ico{width:44px;height:44px}
+    .dock{gap:10px}.mood{padding:0 14px;letter-spacing:.14em}.row{gap:8px}.tools{gap:0}.tools .sep{margin:0 3px}
+    .brand b{font-size:12px}
+  }
+  @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+
+<canvas id="gl" tabindex="0" aria-label="Interactive 3D cup of coffee. Drag to orbit."></canvas>
+
+<div class="brand"><b>Kape</b><span id="greet">Magandang umaga</span><span><em>Barako, brewed slow.</em></span><span class="last" id="lastPoured" aria-live="polite"></span></div>
+
+<div class="hint">Drag to orbit · tap the cup</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<div class="dock">
+  <div class="row">
+    <button class="cta pulse" id="btnPour" type="button">
+      <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5V9z"/><path d="M16 10h1.5a2.5 2.5 0 0 1 0 5H16"/><path d="M8.5 3.2c0 1.3 1 1.3 1 2.6M12.5 3.2c0 1.3 1 1.3 1 2.6"/></svg>
+      <span id="pourLabel">Pour coffee</span>
+    </button>
+    <button class="ghost" id="btnSip" type="button">
+      <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9c3 0 4 3 8 3s5-3 8-3"/><path d="M6 14c2 0 3 2 6 2s4-2 6-2"/></svg>
+      Sip
+    </button>
+  </div>
+  <!-- NEW: mood selector -->
+  <div class="row moods" role="group" aria-label="Mood">
+    <button class="mood" type="button" data-mood="calm" aria-pressed="true">Calm</button>
+    <button class="mood" type="button" data-mood="focus" aria-pressed="false">Focus</button>
+    <button class="mood" type="button" data-mood="cozy" aria-pressed="false">Cozy</button>
+  </div>
+  <div class="row tools">
+    <button class="ico" id="vCup" type="button" aria-pressed="true" title="Ceramic cup" aria-label="Ceramic cup">
+      <svg class="i" viewBox="0 0 24 24"><path d="M4 8h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V8z"/><path d="M16 9h1.5a2.5 2.5 0 0 1 0 5H16"/><path d="M3 21h14"/></svg>
+    </button>
+    <button class="ico" id="vGlass" type="button" aria-pressed="false" title="Glass" aria-label="Glass">
+      <svg class="i" viewBox="0 0 24 24"><path d="M7 3.5h10l-1.2 15.2a2 2 0 0 1-2 1.8h-3.6a2 2 0 0 1-2-1.8L7 3.5z"/><path d="M7.5 9h9"/></svg>
+    </button>
+    <span class="sep"></span>
+    <button class="ico" id="btnRotate" type="button" aria-pressed="true" title="Auto-rotate" aria-label="Toggle auto-rotate">
+      <svg class="i" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v4h-4"/></svg>
+    </button>
+    <button class="ico" id="btnSound" type="button" aria-pressed="false" title="Sound" aria-label="Toggle sound">
+      <svg class="i" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4z"/><path class="on" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/><path class="off" d="M16 9.5l5 5M21 9.5l-5 5" style="display:none"/></svg>
+    </button>
+    <button class="ico" id="btnFs" type="button" aria-pressed="false" title="Fullscreen" aria-label="Toggle fullscreen">
+      <svg class="i" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+    </button>
+    <button class="ico" id="btnReset" type="button" title="Empty the cup" aria-label="Empty the cup">
+      <svg class="i" viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 2.7-6.2"/><path d="M3.5 4v4.5H8"/></svg>
+    </button>
+  </div>
+</div>
+
+<div id="loader"><div class="ld">
+  <div class="wisps"><i></i><i></i><i></i></div>
+  <div class="bean"></div>
+  <p>Brewing</p>
+</div></div>
+
+<div id="fallback" class="empty">
+  <div>
+    <svg viewBox="0 0 240 220" role="img" aria-label="A simplified cup of coffee">
+      <defs>
+        <clipPath id="fbClip"><path d="M52 78h118v44a48 48 0 0 1-48 48h-22a48 48 0 0 1-48-48z"/></clipPath>
+        <linearGradient id="fbCup" x1="0" x2="1"><stop offset="0" stop-color="#fff6e6"/><stop offset="1" stop-color="#e2cfb0"/></linearGradient>
+      </defs>
+      <ellipse cx="111" cy="182" rx="92" ry="14" fill="#f1e2c8"/><ellipse cx="111" cy="178" rx="70" ry="9" fill="#dcc7a4"/>
+      <path d="M170 92h10a22 22 0 0 1 0 44h-14" fill="none" stroke="url(#fbCup)" stroke-width="11" stroke-linecap="round"/>
+      <path d="M52 78h118v44a48 48 0 0 1-48 48h-22a48 48 0 0 1-48-48z" fill="url(#fbCup)"/>
+      <g clip-path="url(#fbClip)"><rect id="fbCoffee" x="40" y="92" width="140" height="110" fill="#2b140a"/>
+        <rect x="40" y="92" width="140" height="6" fill="#b57a42" opacity=".9" transform="translate(0,0)"/></g>
+      <ellipse cx="111" cy="78" rx="59" ry="8" fill="none" stroke="#d7a85a" stroke-width="2.5"/>
+      <path class="fbsteam" d="M92 66c-8-10 8-14 0-26"/><path class="fbsteam" d="M112 66c-8-10 8-14 0-26"/><path class="fbsteam" d="M132 66c-8-10 8-14 0-26"/>
+    </svg>
+    <p>3D isn’t available in this browser — here’s a simplified cup.</p>
+  </div>
+</div>
+
+<!-- Three.js r128 (global build) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function () {
+'use strict';
+
+/* =====================================================================
+   Kape — a daily pour
+   A procedural 3D coffee ritual. Everything (geometry, textures, sound)
+   is generated in code; only Three.js is loaded from a CDN.
+   ===================================================================== */
+
+// ------------------------------------------------------------------ helpers
+const $ = (s) => document.querySelector(s);
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+const rand = (a = 0, b = 1) => a + Math.random() * (b - a);
+const damp = (cur, tgt, rate, dt) => cur + (tgt - cur) * (1 - Math.exp(-rate * dt));
+const easeOutBack = (t) => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); };
+function rng(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+const reduceMotion = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+// Time-aware greeting (Filipino)
+(function () {
+  const h = new Date().getHours();
+  $('#greet').textContent = h < 5 ? 'Magandang gabi' : h < 12 ? 'Magandang umaga' : h < 14 ? 'Magandang tanghali' : h < 18 ? 'Magandang hapon' : 'Magandang gabi';
+})();
+
+// ------------------------------------------------------------------ UI bits
+const el = {
+  pour: $('#btnPour'), pourLabel: $('#pourLabel'), sip: $('#btnSip'), reset: $('#btnReset'),
+  vCup: $('#vCup'), vGlass: $('#vGlass'), rotate: $('#btnRotate'), sound: $('#btnSound'), toast: $('#toast'),
+  fs: $('#btnFs'), last: $('#lastPoured'), pills: document.querySelectorAll('.mood')   // NEW
+};
+let toastTimer = 0;
+function toast(msg) {
+  el.toast.textContent = msg; el.toast.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.toast.classList.remove('show'), 2200);
+}
+function revealUI() { setTimeout(() => document.body.classList.add('ready'), 1300); }
+
+// ------------------------------------------------------------------ fallback (no WebGL / no CDN)
+function startFallback() {
+  $('#fallback').classList.add('on');
+  $('#vCup').style.display = 'none'; $('#vGlass').style.display = 'none'; $('#btnRotate').style.display = 'none';
+  $('.tools .sep').style.display = 'none'; $('#btnSound').style.display = 'none';
+  $('.moods').style.display = 'none'; el.fs.style.display = 'none';   // NEW controls have no effect in 2D fallback
+  const coffee = $('#fbCoffee'), fb = $('#fallback');
+  let lvl = 0; // 0..1
+  const apply = () => { coffee.style.transform = 'translateY(' + Math.round(84 - lvl * 84) + 'px)'; fb.classList.toggle('empty', lvl < 0.05); el.pourLabel.textContent = lvl > 0.9 ? 'Pour fresh' : lvl > 0.05 ? 'Top up' : 'Pour coffee'; };
+  el.pour.onclick = () => { lvl = 1; apply(); el.pour.classList.remove('pulse'); };
+  el.sip.onclick = () => { lvl = Math.max(0, lvl - 0.22); apply(); };
+  el.reset.onclick = () => { lvl = 0; apply(); };
+  revealUI();
+}
+if (!window.THREE) { startFallback(); return; }
+
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas: $('#gl'), antialias: true, alpha: true, powerPreference: 'high-performance' });
+  if (!renderer.getContext()) throw new Error('no gl');
+} catch (err) { startFallback(); return; }
+
+const canvas = renderer.domElement;
+const isMobile = Math.min(innerWidth, innerHeight) < 700 || /Mobi|Android/i.test(navigator.userAgent);
+let pixelRatio = Math.min(window.devicePixelRatio || 1, isMobile ? 1.75 : 2);
+
+renderer.setClearColor(0x000000, 0);
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.12;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 100);
+const uScale = { value: 1000 }; // pixels-per-world-unit at distance 1, used by point sprites
+
+// ================================================================== TEXTURES
+function canvasTexture(w, h, draw, srgb) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c);
+  if (srgb) t.encoding = THREE.sRGBEncoding;
+  t.anisotropy = 8;
+  return t;
+}
+
+// Crema: tiger-striped swirls + thousands of tiny bubbles, thicker toward the rim
+const cremaTex = canvasTexture(512, 512, (g, w, h) => {
+  const r = rng(11), cx = w / 2, cy = h / 2, R = w / 2;
+  const base = g.createRadialGradient(cx, cy, 0, cx, cy, R);
+  base.addColorStop(0, 'rgba(92,48,20,0.50)');
+  base.addColorStop(0.40, 'rgba(132,78,36,0.74)');
+  base.addColorStop(0.78, 'rgba(184,124,66,0.90)');
+  base.addColorStop(1, 'rgba(220,166,104,0.97)');
+  g.fillStyle = base; g.fillRect(0, 0, w, h);
+  g.lineCap = 'round';
+  for (let i = 0; i < 340; i++) {
+    const rr = Math.pow(r(), 0.8) * R * 0.97, a0 = r() * Math.PI * 2, len = 0.25 + r() * 1.1;
+    g.strokeStyle = r() > 0.5 ? 'rgba(236,190,130,' + (0.05 + r() * 0.10) + ')' : 'rgba(70,34,14,' + (0.05 + r() * 0.12) + ')';
+    g.lineWidth = 2 + r() * 11;
+    g.beginPath(); g.arc(cx, cy, rr, a0, a0 + len); g.stroke();
+  }
+  for (let i = 0; i < 1700; i++) {
+    const rr = Math.pow(r(), 0.42) * R * 0.985, a = r() * Math.PI * 2;
+    const x = cx + Math.cos(a) * rr, y = cy + Math.sin(a) * rr;
+    const s = 1.1 + Math.pow(r(), 3) * 8.5 * (0.5 + rr / R);
+    g.beginPath(); g.arc(x, y, s, 0, Math.PI * 2);
+    g.fillStyle = 'rgba(255,226,180,' + (0.10 + r() * 0.12) + ')'; g.fill();
+    g.lineWidth = Math.max(0.6, s * 0.18); g.strokeStyle = 'rgba(255,240,214,' + (0.28 + r() * 0.3) + ')'; g.stroke();
+    if (s > 2.4) {
+      g.beginPath(); g.arc(x - s * 0.35, y - s * 0.35, s * 0.28, 0, Math.PI * 2); g.fillStyle = 'rgba(255,250,238,0.7)'; g.fill();
+      g.beginPath(); g.arc(x + s * 0.15, y + s * 0.2, s * 0.7, 0.2, Math.PI * 0.9); g.strokeStyle = 'rgba(90,48,20,0.25)'; g.lineWidth = s * 0.2; g.stroke();
+    }
+  }
+  const ring = g.createRadialGradient(cx, cy, R * 0.82, cx, cy, R);
+  ring.addColorStop(0, 'rgba(240,205,150,0)'); ring.addColorStop(1, 'rgba(240,205,150,0.55)');
+  g.fillStyle = ring; g.fillRect(0, 0, w, h);
+}, true);
+cremaTex.center.set(0.5, 0.5);
+
+// Soft wispy puff for steam
+const puffTex = canvasTexture(128, 128, (g, w, h) => {
+  const r = rng(5);
+  for (let i = 0; i < 16; i++) {
+    const x = 64 + (r() - 0.5) * 52, y = 64 + (r() - 0.5) * 52, rad = 16 + r() * 28;
+    const gr = g.createRadialGradient(x, y, 0, x, y, rad);
+    gr.addColorStop(0, 'rgba(255,255,255,0.20)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  }
+  g.globalCompositeOperation = 'destination-in';
+  const m = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  m.addColorStop(0, 'rgba(0,0,0,1)'); m.addColorStop(0.55, 'rgba(0,0,0,0.7)'); m.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = m; g.fillRect(0, 0, w, h);
+}, false);
+
+// Droplet sprite
+const dropTex = canvasTexture(64, 64, (g, w, h) => {
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+}, false);
+
+// Foam bubble sprite (rim + highlight)
+const bubbleTex = canvasTexture(64, 64, (g) => {
+  g.beginPath(); g.arc(32, 32, 27, 0, Math.PI * 2); g.fillStyle = 'rgba(255,232,196,0.30)'; g.fill();
+  g.lineWidth = 3; g.strokeStyle = 'rgba(255,246,228,0.85)'; g.stroke();
+  g.beginPath(); g.arc(24, 23, 6, 0, Math.PI * 2); g.fillStyle = 'rgba(255,255,255,0.9)'; g.fill();
+  g.beginPath(); g.arc(34, 36, 19, 0.2, 1.7); g.lineWidth = 3; g.strokeStyle = 'rgba(120,70,30,0.30)'; g.stroke();
+}, false);
+
+// Contact shadow blob
+const blobTex = canvasTexture(256, 256, (g, w, h) => {
+  const gr = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+  gr.addColorStop(0, 'rgba(8,3,0,0.75)'); gr.addColorStop(0.55, 'rgba(8,3,0,0.30)'); gr.addColorStop(1, 'rgba(8,3,0,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+}, false);
+
+// Alpha ramp so the stream fades in at the top of the frame (canvas top = v 1)
+const streamAlpha = canvasTexture(4, 128, (g, w, h) => {
+  const gr = g.createLinearGradient(0, 0, 0, h);
+  gr.addColorStop(0, '#000'); gr.addColorStop(0.28, '#fff'); gr.addColorStop(1, '#fff');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+}, false);
+
+// ================================================================== ENVIRONMENT (for reflections)
+function buildEnvironment() {
+  const envScene = new THREE.Scene();
+  const sg = new THREE.SphereGeometry(60, 32, 16);
+  const cols = [], pos = sg.attributes.position;
+  const cBot = new THREE.Color(0x120a06), cMid = new THREE.Color(0x6a4328), cTop = new THREE.Color(0xe8c59a), tmp = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i) / 60;
+    if (y < 0) tmp.copy(cMid).lerp(cBot, Math.min(1, -y * 1.6)); else tmp.copy(cMid).lerp(cTop, Math.pow(y, 0.7));
+    cols.push(tmp.r, tmp.g, tmp.b);
+  }
+  sg.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+  envScene.add(new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
+  // emissive "softboxes" that become the highlights on glaze, glass and liquid
+  const panel = (w, h, p, color, k) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(k), side: THREE.DoubleSide }));
+    m.position.set(p[0], p[1], p[2]); m.lookAt(0, 0, 0); envScene.add(m);
+  };
+  panel(30, 20, [-26, 22, 20], 0xfff0d8, 10);  // key softbox
+  panel(8, 34, [36, 10, 8], 0xffb870, 6);       // warm strip, right
+  panel(26, 8, [0, 14, -38], 0xffd7a8, 6);      // back rim
+  panel(24, 24, [0, 44, 0], 0xffe9cc, 2.5);     // overhead
+  panel(10, 18, [-38, 6, -10], 0xffc896, 3);
+  const pm = new THREE.PMREMGenerator(renderer);
+  const rt = pm.fromScene(envScene, 0.015);
+  pm.dispose();
+  return rt.texture;
+}
+scene.environment = buildEnvironment();
+
+// ================================================================== LIGHTS
+scene.add(new THREE.HemisphereLight(0xffe6c8, 0x2a140a, 0.30));
+const key = new THREE.DirectionalLight(0xffe0b5, 1.55);
+key.position.set(-3.5, 6.5, 4.5);
+key.castShadow = true;
+key.shadow.mapSize.set(isMobile ? 1024 : 2048, isMobile ? 1024 : 2048);
+Object.assign(key.shadow.camera, { left: -3.2, right: 3.2, top: 3.2, bottom: -3.2, near: 0.5, far: 18 });
+key.shadow.bias = -0.0006; key.shadow.normalBias = 0.03; key.shadow.radius = 4;
+scene.add(key);
+const rim = new THREE.DirectionalLight(0xffa860, 1.5); rim.position.set(4, 3.2, -5); scene.add(rim);
+const fillL = new THREE.PointLight(0xffc89a, 0.45, 22); fillL.position.set(4, 2, 5); scene.add(fillL);
+
+// Invisible "ground" that only receives the cup's shadow (no table!)
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), new THREE.ShadowMaterial({ color: 0x120600, opacity: 0.42 }));
+ground.rotation.x = -Math.PI / 2; ground.position.y = -0.002; ground.receiveShadow = true; scene.add(ground);
+
+// ================================================================== MATERIALS
+const ceramicMat = new THREE.MeshPhysicalMaterial({ color: 0xf3ead9, roughness: 0.2, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 1.0 });
+const goldMat = new THREE.MeshStandardMaterial({ color: 0xd9a64a, metalness: 1, roughness: 0.26, envMapIntensity: 1.6 });
+
+const V2 = (x, y) => new THREE.Vector2(x, y);
+
+// ================================================================== VESSELS
+/* Each vessel exposes:
+   floorY / fillMax  – liquid limits in vessel-local space
+   liquidR(y)        – inner radius of the vessel at height y
+   root              – moves/tilts (cup + liquid)     stage – stays put (saucer, shadow)  */
+function buildCeramic() {
+  const H = 1.55, WALL = 0.075;
+  const outerR = (y) => 0.55 + 0.47 * Math.pow(clamp((y - 0.07) / (H - 0.07)), 0.62);
+  const innerR = (y) => outerR(Math.max(y, 0.2)) - WALL;
+  const pts = [];
+  [[0, 0.045], [0.36, 0.045], [0.41, 0.025], [0.44, 0.004], [0.5, 0.0], [0.54, 0.022], [0.55, 0.07]].forEach(p => pts.push(V2(p[0], p[1])));
+  for (let i = 1; i <= 28; i++) { const y = 0.07 + (i / 28) * (H - 0.07); pts.push(V2(outerR(y), y)); }
+  const ro = outerR(H), ri = ro - WALL, cx = (ro + ri) / 2, rr = WALL / 2;
+  for (let i = 1; i <= 10; i++) { const a = (i / 10) * Math.PI; pts.push(V2(cx + rr * Math.cos(a), H + rr * 0.9 * Math.sin(a))); }
+  for (let i = 1; i <= 26; i++) { const y = H - (i / 26) * (H - 0.22); pts.push(V2(innerR(y), y)); }
+  const r0 = innerR(0.22);
+  [[r0 - 0.03, 0.19], [r0 - 0.09, 0.172], [r0 - 0.2, 0.163], [0.2, 0.16], [0, 0.16]].forEach(p => pts.push(V2(p[0], p[1])));
+
+  const root = new THREE.Group(), stage = new THREE.Group();
+  const cup = new THREE.Mesh(new THREE.LatheGeometry(pts, 112), ceramicMat);
+  cup.castShadow = cup.receiveShadow = true; root.add(cup);
+
+  // handle – a swept tube
+  const curve = new THREE.CatmullRomCurve3([[0.90, 1.28], [1.10, 1.33], [1.34, 1.22], [1.46, 0.98], [1.40, 0.74], [1.20, 0.56], [0.90, 0.50], [0.72, 0.50]].map(p => new THREE.Vector3(p[0], p[1], 0)), false, 'centripetal');
+  const handle = new THREE.Mesh(new THREE.TubeGeometry(curve, 56, 0.082, 14, false), ceramicMat);
+  handle.scale.z = 0.78; handle.castShadow = handle.receiveShadow = true; root.add(handle);
+
+  // gold rim
+  const rimBand = new THREE.Mesh(new THREE.TorusGeometry(cx, 0.019, 10, 112), goldMat);
+  rimBand.rotation.x = Math.PI / 2; rimBand.position.y = H + 0.03; root.add(rimBand);
+
+  // saucer
+  const sp = [[0, 0.03], [0.7, 0.03], [0.78, 0.0], [0.95, 0.0], [1.0, 0.03], [1.3, 0.09], [1.55, 0.15], [1.78, 0.22], [1.83, 0.245], [1.835, 0.262], [1.80, 0.285], [1.74, 0.28], [1.55, 0.21], [1.1, 0.11], [0.85, 0.085], [0.0, 0.075]].map(p => V2(p[0], p[1]));
+  const saucer = new THREE.Mesh(new THREE.LatheGeometry(sp, 128), ceramicMat);
+  saucer.castShadow = saucer.receiveShadow = true; stage.add(saucer);
+  const sRim = new THREE.Mesh(new THREE.TorusGeometry(1.815, 0.016, 8, 128), goldMat);
+  sRim.rotation.x = Math.PI / 2; sRim.position.y = 0.268; stage.add(sRim);
+
+  const blob = new THREE.Mesh(new THREE.PlaneGeometry(5.8, 5.8), new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false }));
+  blob.rotation.x = -Math.PI / 2; blob.position.y = 0.001; stage.add(blob);
+
+  return { id: 'cup', root, stage, baseY: 0.075, floorY: 0.17, fillMax: 0.17 + (H - 0.17) * 0.84, height: H, halfW: 2.0,
+           liquidR: (y) => innerR(Math.max(y, 0.22)) * 1.004, hit: [cup, handle, saucer], glow: [ceramicMat], glass: false };
+}
+
+function buildGlass() {
+  const H = 1.9, WALL = 0.045;
+  const outerR = (y) => 0.62 + 0.2 * Math.pow(clamp(y / H), 1.15);
+  const innerR = (y) => outerR(y) - WALL;
+  const pts = [];
+  [[0, 0.04], [0.46, 0.04], [0.55, 0.015], [0.6, 0.0], [0.625, 0.02], [0.628, 0.05]].forEach(p => pts.push(V2(p[0], p[1])));
+  for (let i = 1; i <= 24; i++) { const y = 0.05 + (i / 24) * (H - 0.05); pts.push(V2(outerR(y), y)); }
+  const ro = outerR(H), ri = ro - WALL, cx = (ro + ri) / 2, rr = WALL / 2;
+  for (let i = 1; i <= 8; i++) { const a = (i / 8) * Math.PI; pts.push(V2(cx + rr * Math.cos(a), H + rr * 0.9 * Math.sin(a))); }
+  for (let i = 1; i <= 22; i++) { const y = H - (i / 22) * (H - 0.3); pts.push(V2(innerR(y), y)); }
+  const rb = innerR(0.3);
+  [[rb - 0.03, 0.275], [rb - 0.12, 0.263], [0.25, 0.257], [0, 0.255]].forEach(p => pts.push(V2(p[0], p[1])));
+
+  const geo = new THREE.LatheGeometry(pts, 96);
+  const root = new THREE.Group(), stage = new THREE.Group();
+  // faint body tint + an additive "reflection only" shell gives believable glass without refraction passes
+  const tint = new THREE.Mesh(geo, new THREE.MeshPhysicalMaterial({ color: 0xdfe8e4, roughness: 0.02, transparent: true, opacity: 0.075, depthWrite: false }));
+  tint.renderOrder = 6;
+  const specMat = new THREE.MeshStandardMaterial({ color: 0x000000, roughness: 0.03, metalness: 0, envMapIntensity: 5, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false });
+  const spec = new THREE.Mesh(geo, specMat); spec.renderOrder = 7;
+  root.add(tint, spec);
+
+  const blob = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 3.6), new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false, opacity: 0.9 }));
+  blob.rotation.x = -Math.PI / 2; blob.position.y = 0.001; stage.add(blob);
+
+  return { id: 'glass', root, stage, baseY: 0.0, floorY: 0.27, fillMax: 0.27 + (H - 0.27) * 0.86, height: H, halfW: 1.25,
+           liquidR: (y) => innerR(Math.max(y, 0.3)) * 1.004, outerR, hit: [tint], glow: [], specMat, glass: true };
+}
+
+// ================================================================== LIQUID
+const RINGS = 14, BSEG = 56;       // side wall
+const NR = 26, SSEG = 64;          // surface disc: rings × segments
+
+function weldSeam(geo, rows, segs) {
+  const n = geo.attributes.normal.array;
+  for (let i = 0; i < rows; i++) {
+    const a = i * (segs + 1) * 3, b = a + segs * 3;
+    for (let k = 0; k < 3; k++) { const m = (n[a + k] + n[b + k]) * 0.5; n[a + k] = n[b + k] = m; }
+  }
+}
+
+function buildLiquid(v) {
+  // --- side wall (visible through glass)
+  const bGeo = new THREE.BufferGeometry();
+  const bPos = new Float32Array((RINGS + 1) * (BSEG + 1) * 3), bCol = new Float32Array((RINGS + 1) * (BSEG + 1) * 3);
+  const bIdx = [];
+  for (let r = 0; r < RINGS; r++) for (let s = 0; s < BSEG; s++) {
+    const a = r * (BSEG + 1) + s, b = a + BSEG + 1;
+    bIdx.push(a, b, a + 1, b, b + 1, a + 1);
+  }
+  bGeo.setIndex(bIdx);
+  bGeo.setAttribute('position', new THREE.BufferAttribute(bPos, 3));
+  bGeo.setAttribute('color', new THREE.BufferAttribute(bCol, 3));
+  bGeo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(bPos.length), 3));
+  const bodyMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.22, metalness: 0, envMapIntensity: 0.9 });
+  const body = new THREE.Mesh(bGeo, bodyMat); body.receiveShadow = true; body.frustumCulled = false;
+  v.root.add(body);
+  v.body = { geo: bGeo, pos: bPos, col: bCol };
+
+  // --- surface disc (shared geometry for black coffee + crema overlay)
+  const n = (NR + 1) * (SSEG + 1);
+  const sPos = new Float32Array(n * 3), sUv = new Float32Array(n * 2), ux = new Float32Array(n), uz = new Float32Array(n), ud = new Float32Array(n);
+  for (let i = 0; i <= NR; i++) for (let j = 0; j <= SSEG; j++) {
+    const k = i * (SSEG + 1) + j, rad = i / NR, a = (j / SSEG) * Math.PI * 2;
+    ux[k] = Math.cos(a) * rad; uz[k] = Math.sin(a) * rad; ud[k] = rad;
+    sPos[k * 3] = ux[k]; sPos[k * 3 + 2] = uz[k];
+    sUv[k * 2] = 0.5 + ux[k] * 0.5; sUv[k * 2 + 1] = 0.5 + uz[k] * 0.5;
+  }
+  const sIdx = [];
+  for (let i = 0; i < NR; i++) for (let j = 0; j < SSEG; j++) {
+    const a = i * (SSEG + 1) + j, b = a + SSEG + 1;
+    sIdx.push(a, a + 1, b, b, a + 1, b + 1);
+  }
+  const sGeo = new THREE.BufferGeometry();
+  sGeo.setIndex(sIdx);
+  sGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3));
+  sGeo.setAttribute('uv', new THREE.BufferAttribute(sUv, 2));
+  sGeo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+
+  const coffeeMat = new THREE.MeshPhysicalMaterial({ roughness: 0.07, metalness: 0, clearcoat: 0.9, clearcoatRoughness: 0.04, envMapIntensity: 1.7 });
+  coffeeMat.color.setRGB(0.014, 0.006, 0.003); coffeeMat.emissive.setRGB(0.010, 0.0035, 0.001);
+  const surface = new THREE.Mesh(sGeo, coffeeMat); surface.receiveShadow = true; surface.frustumCulled = false;
+  const cremaMat = new THREE.MeshStandardMaterial({ map: cremaTex, transparent: true, opacity: 0, roughness: 0.5, metalness: 0, depthWrite: false, envMapIntensity: 0.7 });
+  cremaMat.polygonOffset = true; cremaMat.polygonOffsetFactor = -2; cremaMat.polygonOffsetUnits = -2;
+  const crema = new THREE.Mesh(sGeo, cremaMat); crema.receiveShadow = true; crema.frustumCulled = false; crema.renderOrder = 2;
+  v.root.add(surface, crema);
+  v.surf = { geo: sGeo, mesh: surface, crema, cremaMat, ux, uz, ud, n, ripples: [], emit: 0, slosh: { x: 0, z: 0, vx: 0, vz: 0 } };
+  v.liquidObjs = [body, surface, crema];
+  v.surfR = 1;
+}
+
+const deep = [0.010, 0.004, 0.002], warm = [0.13, 0.05, 0.014];
+function updateLiquidBody(v, level) {
+  const b = v.body, h = level - v.floorY;
+  for (let r = 0; r <= RINGS; r++) {
+    const f = r / RINGS, y = v.floorY + f * h, R = v.liquidR(y);
+    const w = Math.pow(f, 4);
+    const cr = lerp(deep[0], warm[0], w), cg = lerp(deep[1], warm[1], w), cb = lerp(deep[2], warm[2], w);
+    for (let s = 0; s <= BSEG; s++) {
+      const k = (r * (BSEG + 1) + s) * 3, a = (s / BSEG) * Math.PI * 2;
+      b.pos[k] = Math.cos(a) * R; b.pos[k + 1] = y; b.pos[k + 2] = Math.sin(a) * R;
+      b.col[k] = cr; b.col[k + 1] = cg; b.col[k + 2] = cb;
+    }
+  }
+  b.geo.attributes.position.needsUpdate = true; b.geo.attributes.color.needsUpdate = true;
+  b.geo.computeVertexNormals(); weldSeam(b.geo, RINGS + 1, BSEG);
+  b.geo.attributes.normal.needsUpdate = true;
+}
+
+// ================================================================== BUILD VESSELS
+const vessels = { cup: buildCeramic(), glass: buildGlass() };
+for (const id in vessels) {
+  const v = vessels[id];
+  buildLiquid(v);
+  v.stage.add(v.root); v.root.position.y = v.baseY;
+  v.stage.visible = false;
+  scene.add(v.stage);
+}
+let A = vessels.cup; A.stage.visible = true;
+
+// ================================================================== PARTICLES
+function makeParticles(count, tex, color, opts) {
+  opts = opts || {};
+  const geo = new THREE.BufferGeometry();
+  const pos = new Float32Array(count * 3), size = new Float32Array(count), alpha = new Float32Array(count);
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
+  geo.setAttribute('aAlpha', new THREE.BufferAttribute(alpha, 1));
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { uMap: { value: tex }, uColor: { value: new THREE.Color(color) }, uScale: uScale },
+    vertexShader: 'attribute float aSize;attribute float aAlpha;uniform float uScale;varying float vAlpha;' +
+      'void main(){vAlpha=aAlpha;vec4 mv=modelViewMatrix*vec4(position,1.0);gl_PointSize=aSize*uScale/max(0.1,-mv.z);gl_Position=projectionMatrix*mv;}',
+    fragmentShader: 'uniform sampler2D uMap;uniform vec3 uColor;varying float vAlpha;' +
+      'void main(){vec4 t=texture2D(uMap,gl_PointCoord);gl_FragColor=vec4(uColor*t.rgb,t.a*vAlpha);}',
+    transparent: true, depthWrite: false, blending: opts.additive ? THREE.AdditiveBlending : THREE.NormalBlending
+  });
+  const pts = new THREE.Points(geo, mat);
+  pts.frustumCulled = false; pts.renderOrder = opts.order || 5;
+  scene.add(pts);
+  return { pts, geo, pos, size, alpha, count };
+}
+const flush = (p) => { p.geo.attributes.position.needsUpdate = true; p.geo.attributes.aSize.needsUpdate = true; p.geo.attributes.aAlpha.needsUpdate = true; };
+
+// Steam
+const STEAM_N = 90;
+const steam = makeParticles(STEAM_N, puffTex, 0xfff4e6, { order: 9 });
+const sd = []; for (let i = 0; i < STEAM_N; i++) sd.push({ age: 9, life: 1, seed: Math.random() * 100, s0: 0.2, vy: 0.3, x: 0, y: 0, z: 0 });
+let steamAcc = 0;
+
+// Droplets from the impact
+const DROP_N = 120;
+const drops = makeParticles(DROP_N, dropTex, new THREE.Color(0.52, 0.28, 0.11), { order: 5 });
+const dd = []; for (let i = 0; i < DROP_N; i++) dd.push({ on: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, age: 0, life: 1, s: 0.05 });
+let dropAcc = 0;
+
+// Foam bubbles drifting out from the impact point (stored in vessel-local space)
+const BUB_N = 200;
+const bubbles = makeParticles(BUB_N, bubbleTex, new THREE.Color(1, 1, 1), { order: 5 });
+const bd = []; for (let i = 0; i < BUB_N; i++) bd.push({ on: false, x: 0, z: 0, vx: 0, vz: 0, age: 0, life: 1, s: 0.07 });
+let bubAcc = 0, popAcc = 0;   // popAcc: NEW – spawn accumulator for idle foam that pops
+
+// Atmospheric golden bokeh (very subtle, fixed pixel sizes)
+const bokehGroup = new THREE.Group(); scene.add(bokehGroup);
+(function () {
+  const N = 38, geo = new THREE.BufferGeometry(), pos = new Float32Array(N * 3), size = new Float32Array(N), seed = new Float32Array(N);
+  for (let i = 0; i < N; i++) {
+    const a = Math.random() * Math.PI * 2, r = rand(4.5, 11);
+    pos[i * 3] = Math.cos(a) * r; pos[i * 3 + 1] = rand(-0.4, 4.6); pos[i * 3 + 2] = Math.sin(a) * r;
+    size[i] = rand(14, 70); seed[i] = Math.random() * 6.28;
+  }
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
+  geo.setAttribute('aSeed', new THREE.BufferAttribute(seed, 1));
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { uTime: { value: 0 }, uDpr: { value: pixelRatio } },
+    vertexShader: 'attribute float aSize;attribute float aSeed;uniform float uTime;uniform float uDpr;varying float vA;' +
+      'void main(){vA=0.5+0.5*sin(uTime*0.5+aSeed*3.0);vec4 mv=modelViewMatrix*vec4(position,1.0);gl_PointSize=aSize*uDpr*(1.0+0.12*sin(uTime*0.7+aSeed));gl_Position=projectionMatrix*mv;}',
+    fragmentShader: 'varying float vA;void main(){float d=length(gl_PointCoord-0.5);if(d>0.5)discard;' +
+      'float edge=smoothstep(0.30,0.48,d)*smoothstep(0.5,0.46,d);float a=(0.35+edge*0.9)*0.075*(0.5+vA);gl_FragColor=vec4(1.0,0.72,0.38,a);}',
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
+  });
+  const pts = new THREE.Points(geo, mat); pts.frustumCulled = false; pts.renderOrder = -5;
+  bokehGroup.add(pts); bokehGroup.userData.mat = mat;
+})();
+
+// ================================================================== THE POURING STREAM
+const SROWS = 36, SSEGS = 10, STREAM_TOP = 5.2;
+const streamGeo = new THREE.BufferGeometry();
+const stPos = new Float32Array((SROWS + 1) * (SSEGS + 1) * 3), stUv = new Float32Array((SROWS + 1) * (SSEGS + 1) * 2);
+const stIdx = [];
+for (let i = 0; i <= SROWS; i++) for (let j = 0; j <= SSEGS; j++) { const k = i * (SSEGS + 1) + j; stUv[k * 2] = j / SSEGS; stUv[k * 2 + 1] = 1 - i / SROWS; }
+for (let i = 0; i < SROWS; i++) for (let j = 0; j < SSEGS; j++) {
+  const a = (i + 1) * (SSEGS + 1) + j, b = i * (SSEGS + 1) + j;  // a = lower ring, b = upper ring
+  stIdx.push(a, b, a + 1, b, b + 1, a + 1);
+}
+streamGeo.setIndex(stIdx);
+streamGeo.setAttribute('position', new THREE.BufferAttribute(stPos, 3));
+streamGeo.setAttribute('uv', new THREE.BufferAttribute(stUv, 2));
+streamGeo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(stPos.length), 3));
+const streamMat = new THREE.MeshPhysicalMaterial({ roughness: 0.05, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 3, transparent: true, alphaMap: streamAlpha, opacity: 0.96 });
+streamMat.color.setRGB(0.05, 0.018, 0.006); streamMat.emissive.setRGB(0.035, 0.013, 0.004);
+const streamMesh = new THREE.Mesh(streamGeo, streamMat);
+streamMesh.frustumCulled = false; streamMesh.renderOrder = 4; streamMesh.visible = false; scene.add(streamMesh);
+
+function updateStream(top, bot, flow, t, ix, iz) {
+  const BR = 0.036;
+  for (let i = 0; i <= SROWS; i++) {
+    const f = i / SROWS, y = top + (bot - top) * f;
+    const wob = 0.007 * Math.sin(y * 9 + t * 18) * f;
+    const rad = Math.max(0.0005, BR * flow * (1.12 - 0.5 * f) * (1 + 0.14 * Math.sin(y * 17 - t * 31)));
+    for (let j = 0; j <= SSEGS; j++) {
+      const a = (j / SSEGS) * Math.PI * 2, k = (i * (SSEGS + 1) + j) * 3;
+      stPos[k] = ix + wob + Math.cos(a) * rad; stPos[k + 1] = y; stPos[k + 2] = iz + Math.sin(a) * rad * 1.0;
+    }
+  }
+  streamGeo.attributes.position.needsUpdate = true; streamGeo.computeVertexNormals();
+}
+
+// ================================================================== NEW: CONDENSATION (glass only)
+// ~70 tiny flattened droplets clinging to the outside of the glass. They are revealed gradually
+// while the glass holds hot coffee (see S.cond in update()) and fade when it is emptied.
+const COND_N = 70;
+(function () {
+  const v = vessels.glass;
+  const mat = new THREE.MeshPhysicalMaterial({ color: 0xdfe8e4, roughness: 0.02, metalness: 0, transparent: true, opacity: 0.5, envMapIntensity: 3.2, depthWrite: false });
+  const inst = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), mat, COND_N);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), pos = new THREE.Vector3(), sc = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+  for (let i = 0; i < COND_N; i++) {
+    const a = Math.random() * Math.PI * 2, y = rand(v.floorY + 0.05, v.fillMax), r = rand(0.012, 0.032), R = v.outerR(y) + r * 0.25;
+    pos.set(Math.cos(a) * R, y, Math.sin(a) * R);
+    q.setFromAxisAngle(up, Math.PI / 2 - a);               // local +Z points away from the glass wall
+    sc.set(r, r * rand(1, 1.7), r * 0.55);                 // flattened, slightly elongated (some "drips")
+    m.compose(pos, q, sc); inst.setMatrixAt(i, m);
+  }
+  inst.count = 0; inst.frustumCulled = false; inst.renderOrder = 8;
+  v.root.add(inst); v.cond = inst;
+})();
+
+// ================================================================== NEW: HEAT SHIMMER
+// A faint, animated, warm veil rising above the surface while the coffee is hot. (A lightweight stand-in for
+// true refraction, which would need an extra full-screen render pass — too costly for mobile.)
+const hazeMat = new THREE.ShaderMaterial({
+  uniforms: { uTime: { value: 0 }, uAmt: { value: 0 } },
+  vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+  fragmentShader: 'uniform float uTime;uniform float uAmt;varying vec2 vUv;void main(){' +
+    'float w=sin(vUv.x*40.0+uTime*0.7+sin(vUv.y*8.0-uTime*1.3)*2.2);' +
+    'float bands=0.5+0.5*sin(vUv.y*16.0-uTime*1.9+w*1.6);' +
+    'float fade=smoothstep(0.0,0.12,vUv.y)*(1.0-smoothstep(0.3,1.0,vUv.y));' +
+    'gl_FragColor=vec4(1.0,0.82,0.6,bands*fade*uAmt*0.05);}',
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide
+});
+const haze = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 40, 1, true), hazeMat);
+haze.renderOrder = 8; haze.frustumCulled = false; haze.visible = false; scene.add(haze);
+function updateHaze(t) {
+  const amt = liquidPresent() ? clamp((S.temp - 0.35) / 0.65, 0, 1) * mood.steam : 0;
+  haze.visible = amt > 0.02; if (!haze.visible) return;
+  tmpV.set(0, S.level, 0); A.root.localToWorld(tmpV);
+  haze.position.set(tmpV.x, tmpV.y + 0.45, tmpV.z); haze.scale.set(A.surfR * 1.04, 0.9, A.surfR * 1.04);
+  hazeMat.uniforms.uTime.value = t; hazeMat.uniforms.uAmt.value = amt;
+}
+
+// ================================================================== NEW: MOODS
+// Calm / Focus / Cozy gently scale light intensity, exposure, steam amount and auto-rotate speed,
+// and nudge the key-light colour. Values ease toward the target so switching feels soft.
+const MOODS = {
+  calm:  { light: 0.96, exposure: 1.10, steam: 1.0,  rot: 0.75, col: new THREE.Color(0xffe0b5) },
+  focus: { light: 1.10, exposure: 1.18, steam: 0.5,  rot: 0.35, col: new THREE.Color(0xfff1de) },
+  cozy:  { light: 1.00, exposure: 1.10, steam: 1.45, rot: 1.0,  col: new THREE.Color(0xffd09a) }
+};
+const mood = { light: MOODS.calm.light, exposure: MOODS.calm.exposure, steam: MOODS.calm.steam, rot: MOODS.calm.rot, col: MOODS.calm.col.clone() };
+let moodName = 'calm';
+try { const m = localStorage.getItem('kape-mood'); if (m && MOODS[m]) moodName = m; } catch (e) { /* storage may be blocked */ }
+function setMood(name) {
+  if (!MOODS[name]) return; moodName = name;
+  el.pills.forEach(b => b.setAttribute('aria-pressed', b.dataset.mood === name));
+  try { localStorage.setItem('kape-mood', name); } catch (e) { /* ignore */ }
+}
+function applyMood(dt) {
+  const m = MOODS[moodName], k = 1 - Math.exp(-2.2 * dt);
+  mood.light += (m.light - mood.light) * k; mood.exposure += (m.exposure - mood.exposure) * k;
+  mood.steam += (m.steam - mood.steam) * k; mood.rot += (m.rot - mood.rot) * k; mood.col.lerp(m.col, k);
+  key.intensity = 1.55 * mood.light; rim.intensity = 1.5 * mood.light; fillL.intensity = 0.45 * mood.light;
+  key.color.copy(mood.col); renderer.toneMappingExposure = mood.exposure;
+}
+setMood(moodName); mood.light = MOODS[moodName].light; mood.exposure = MOODS[moodName].exposure;
+mood.steam = MOODS[moodName].steam; mood.rot = MOODS[moodName].rot; mood.col.copy(MOODS[moodName].col);
+
+// ================================================================== NEW: "LAST POURED" LABEL
+let lastTimer = 0;
+function showLastPoured() {
+  const t = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  el.last.textContent = 'Last poured · ' + t; el.last.classList.add('show');
+  clearTimeout(lastTimer); lastTimer = setTimeout(() => el.last.classList.remove('show'), 6500);
+}
+
+// ================================================================== STATE
+const S = {
+  state: 'idle',          // idle | pouring | sipping | draining
+  level: A.floorY,        // liquid surface height (vessel-local)
+  temp: 1, crema: 0, steamBoost: 0,
+  queued: false, sipT: 0, sipDropped: false, lift: 0, tilt: 0,
+  swap: 0, swapTo: null, auto1: false, touched: false, flowSmooth: 0,
+  swirl: 0, cond: 0       // NEW: surface swirl speed (rad/s) · glass condensation amount 0..1
+};
+const P = { phase: 'none', yTop: STREAM_TOP, yBot: STREAM_TOP, flow: 0 };
+const impact = { x: 0, z: 0, a: 0 };
+const hop = { y: 0, v: 0 };
+const tmpV = new THREE.Vector3();
+let fitCur = 1;
+
+function liquidPresent() { return S.level > A.floorY + 0.02; }
+const range = () => A.fillMax - A.floorY;
+
+// ---------------------------------------------------------------- UI sync
+let lastSig = '';
+function syncUI() {
+  const idle = S.state === 'idle', full = S.level >= A.fillMax - 0.03, empty = !liquidPresent();
+  let label = 'Pour coffee';
+  if (S.state === 'pouring') label = 'Pouring…'; else if (S.state === 'draining') label = 'Emptying…'; else if (S.state === 'sipping') label = 'Enjoy…';
+  else if (full) label = 'Pour fresh cup'; else if (!empty) label = 'Top up';
+  const sig = [S.state, label, empty, A.id].join('|');
+  if (sig === lastSig) return; lastSig = sig;
+  el.pourLabel.textContent = label;
+  el.pour.disabled = !idle; el.sip.disabled = !idle; el.reset.disabled = !idle || empty;
+  el.vCup.disabled = el.vGlass.disabled = !idle;
+  el.vCup.setAttribute('aria-pressed', A.id === 'cup'); el.vGlass.setAttribute('aria-pressed', A.id === 'glass');
+  el.pour.classList.toggle('pulse', idle && empty && !S.touched);
+}
+
+// ---------------------------------------------------------------- actions
+function startPour() {
+  if (S.state !== 'idle' || S.swap > 0) return;
+  S.touched = true; document.body.classList.add('touched');
+  if (S.level >= A.fillMax - 0.03) { S.queued = true; startDrain(); return; }
+  S.state = 'pouring'; P.phase = 'start'; P.flow = 0; P.yTop = P.yBot = STREAM_TOP; S.temp = 1;
+  streamMesh.visible = true; syncUI(); Snd.ensureResume();
+}
+function startDrain() {
+  S.state = 'draining'; syncUI();
+}
+function startSip() {
+  if (S.state !== 'idle') return;
+  S.touched = true; document.body.classList.add('touched');
+  if (!liquidPresent()) { toast('Pour some coffee first'); hop.v = 1.4; return; }
+  S.state = 'sipping'; S.sipT = 0; S.sipDropped = false; syncUI(); Snd.sip();
+}
+function setVessel(id) {
+  if (S.state !== 'idle' || S.swap > 0 || vessels[id] === A) return;
+  S.swapTo = vessels[id]; S.swap = 0.0001; Snd.ensureResume();
+}
+function tapCup() {
+  hop.v = 2.4; S.touched = true; document.body.classList.add('touched');
+  const sl = A.surf.slosh; sl.vx += rand(-0.25, 0.25); sl.vz += rand(-0.25, 0.25);
+  A.surf.ripples.push({ x: rand(-0.3, 0.3), z: rand(-0.3, 0.3), age: 0, amp: 0.011 });
+  Snd.clink(A.glass);
+}
+
+// ================================================================== SOUND (all procedural)
+const Snd = {
+  ctx: null, on: false, master: null, pg: null, pg2: null, bp: null, sg: null, noise: null, acc: 0,
+  ensure() {
+    if (this.ctx) return true;
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
+    const c = this.ctx = new AC();
+    this.master = c.createGain(); this.master.gain.value = 0; this.master.connect(c.destination);
+    const buf = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    this.noise = buf;
+    const loop = () => { const s = c.createBufferSource(); s.buffer = buf; s.loop = true; s.start(); return s; };
+    // splashy pour: band-passed noise whose pitch climbs as the vessel fills + warm low body
+    this.bp = c.createBiquadFilter(); this.bp.type = 'bandpass'; this.bp.Q.value = 0.9; this.bp.frequency.value = 900;
+    this.pg = c.createGain(); this.pg.gain.value = 0; loop().connect(this.bp); this.bp.connect(this.pg); this.pg.connect(this.master);
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 520;
+    this.pg2 = c.createGain(); this.pg2.gain.value = 0; loop().connect(lp); lp.connect(this.pg2); this.pg2.connect(this.master);
+    const lfo = c.createOscillator(); lfo.frequency.value = 9; const lg = c.createGain(); lg.gain.value = 0.05;
+    lfo.connect(lg); lg.connect(this.pg.gain); lfo.start();
+    // very quiet steam hiss
+    const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 5200;
+    this.sg = c.createGain(); this.sg.gain.value = 0; loop().connect(hp); hp.connect(this.sg); this.sg.connect(this.master);
+    return true;
+  },
+  ensureResume() { if (this.on && this.ctx && this.ctx.state === 'suspended') this.ctx.resume(); },
+  set(on) {
+    this.on = on;
+    if (on) { if (!this.ensure()) { this.on = false; return false; } this.ctx.resume(); this.master.gain.setTargetAtTime(0.9, this.ctx.currentTime, 0.12); }
+    else if (this.ctx) this.master.gain.setTargetAtTime(0, this.ctx.currentTime, 0.08);
+    return this.on;
+  },
+  update(dt, flow, frac, steamAmt) {
+    if (!this.ctx || !this.on) return;
+    this.acc += dt; if (this.acc < 0.05) return; this.acc = 0;
+    const t = this.ctx.currentTime;
+    this.pg.gain.setTargetAtTime(flow * 0.26, t, 0.06);
+    this.pg2.gain.setTargetAtTime(flow * 0.22, t, 0.1);
+    this.bp.frequency.setTargetAtTime(650 + frac * 2300, t, 0.15);
+    this.sg.gain.setTargetAtTime(steamAmt * 0.010, t, 0.3);
+  },
+  sip() {
+    if (!this.on || !this.ctx) return; const c = this.ctx, t = c.currentTime;
+    const s = c.createBufferSource(); s.buffer = this.noise; const f = c.createBiquadFilter(); f.type = 'lowpass';
+    f.frequency.setValueAtTime(1500, t + 0.5); f.frequency.exponentialRampToValueAtTime(320, t + 1.2);
+    const g = c.createGain(); g.gain.setValueAtTime(0, t + 0.5); g.gain.linearRampToValueAtTime(0.16, t + 0.75); g.gain.exponentialRampToValueAtTime(0.001, t + 1.3);
+    s.connect(f); f.connect(g); g.connect(this.master); s.start(t + 0.5, 0, 1); s.stop(t + 1.4);
+    const o = c.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(150, t + 1.45); o.frequency.exponentialRampToValueAtTime(82, t + 1.62);
+    const og = c.createGain(); og.gain.setValueAtTime(0, t + 1.45); og.gain.linearRampToValueAtTime(0.18, t + 1.48); og.gain.exponentialRampToValueAtTime(0.001, t + 1.7);
+    o.connect(og); og.connect(this.master); o.start(t + 1.45); o.stop(t + 1.75);
+  },
+  clink(glass) {
+    if (!this.on || !this.ctx) return; const c = this.ctx, t = c.currentTime;
+    (glass ? [3100, 4700, 6900] : [2150, 3350, 5200]).forEach((fr, i) => {
+      const o = c.createOscillator(); o.type = 'sine'; o.frequency.value = fr * (1 + i * 0.002);
+      const g = c.createGain(); g.gain.setValueAtTime(0.09 / (i + 1), t); g.gain.exponentialRampToValueAtTime(0.0005, t + 0.6 + i * 0.1);
+      o.connect(g); g.connect(this.master); o.start(t); o.stop(t + 1);
+    });
+  }
+};
+
+// ================================================================== CAMERA RIG + INPUT
+const cam = { theta: 0, phi: 1.02, dist: 8.6, vTheta: 0, vPhi: 0, auto: !reduceMotion, idle: 0, intro: 0 };
+const camTarget = new THREE.Vector3(0, 0.95, 0);
+const ptr = { x: 0, y: 0, inside: false, dragging: false, tx: 0, ty: 0, hover: 0, hoverT: 0, type: 'mouse' };
+const raycaster = new THREE.Raycaster(), ndc = new THREE.Vector2();
+const pointers = new Map(); let dragInfo = null, pinch0 = 0, pinchD0 = 0;
+const pinchDist = () => { const a = [...pointers.values()]; return Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y); };
+const markInteract = () => { cam.idle = 0; };
+
+function setNDC(e) { const r = canvas.getBoundingClientRect(); ptr.x = ((e.clientX - r.left) / r.width) * 2 - 1; ptr.y = -(((e.clientY - r.top) / r.height) * 2 - 1); }
+function hitTest() { ndc.set(ptr.x, ptr.y); raycaster.setFromCamera(ndc, camera); return raycaster.intersectObjects(A.hit, false).length > 0; }
+
+canvas.addEventListener('pointerdown', (e) => {
+  canvas.setPointerCapture(e.pointerId); pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  ptr.type = e.pointerType; setNDC(e); ptr.inside = true; ptr.dragging = true; markInteract();
+  if (pointers.size === 1) dragInfo = { t: performance.now(), moved: 0 };
+  else if (pointers.size === 2) { dragInfo = null; pinch0 = pinchDist(); pinchD0 = cam.dist; }
+});
+canvas.addEventListener('pointermove', (e) => {
+  setNDC(e); ptr.type = e.pointerType; ptr.inside = true;
+  const p = pointers.get(e.pointerId); if (!p) return;
+  const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; markInteract();
+  if (pointers.size === 1 && dragInfo) {
+    dragInfo.moved += Math.abs(dx) + Math.abs(dy);
+    cam.theta -= dx * 0.0062; cam.phi = clamp(cam.phi - dy * 0.0048, 0.38, 1.45);
+    cam.vTheta = lerp(cam.vTheta, -dx * 0.0062 * 55, 0.5); cam.vPhi = lerp(cam.vPhi, -dy * 0.0048 * 55, 0.5);
+  } else if (pointers.size === 2) cam.dist = clamp(pinchD0 * pinch0 / Math.max(10, pinchDist()), 5.2, 13);
+});
+const endPtr = (e) => {
+  const had = pointers.delete(e.pointerId);
+  if (had && dragInfo && pointers.size === 0 && dragInfo.moved < 8 && performance.now() - dragInfo.t < 400) { setNDC(e); if (hitTest()) tapCup(); }
+  if (pointers.size === 0) { dragInfo = null; ptr.dragging = false; if (e.pointerType !== 'mouse') ptr.inside = false; }
+};
+canvas.addEventListener('pointerup', endPtr); canvas.addEventListener('pointercancel', endPtr);
+canvas.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') ptr.inside = false; });
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); cam.dist = clamp(cam.dist * (1 + e.deltaY * 0.0012), 5.2, 13); markInteract(); }, { passive: false });
+canvas.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowLeft') { cam.theta -= 0.12; markInteract(); } else if (e.key === 'ArrowRight') { cam.theta += 0.12; markInteract(); }
+  else if (e.key === 'ArrowUp') cam.phi = clamp(cam.phi - 0.06, 0.38, 1.45); else if (e.key === 'ArrowDown') cam.phi = clamp(cam.phi + 0.06, 0.38, 1.45);
+});
+addEventListener('keydown', (e) => {
+  if (e.target && e.target.tagName === 'BUTTON') return;
+  if (e.code === 'Space' || e.key === 'p' || e.key === 'P') { e.preventDefault(); startPour(); }
+  else if (e.key === 's' || e.key === 'S') startSip();
+});
+
+// buttons
+el.pour.addEventListener('click', startPour);
+el.sip.addEventListener('click', startSip);
+el.reset.addEventListener('click', () => { if (S.state === 'idle' && liquidPresent()) startDrain(); });
+el.vCup.addEventListener('click', () => setVessel('cup'));
+el.vGlass.addEventListener('click', () => setVessel('glass'));
+el.rotate.setAttribute('aria-pressed', cam.auto);
+el.rotate.addEventListener('click', () => { cam.auto = !cam.auto; el.rotate.setAttribute('aria-pressed', cam.auto); toast(cam.auto ? 'Auto-rotate on' : 'Auto-rotate paused'); });
+el.sound.addEventListener('click', () => {
+  const on = Snd.set(!Snd.on); el.sound.setAttribute('aria-pressed', on);
+  el.sound.querySelector('.on').style.display = on ? '' : 'none'; el.sound.querySelector('.off').style.display = on ? 'none' : '';
+  toast(on ? 'Sound on' : 'Sound off');
+});
+// NEW: mood pills
+el.pills.forEach(b => b.addEventListener('click', () => setMood(b.dataset.mood)));
+// NEW: fullscreen (hidden where unsupported, e.g. iPhone Safari)
+(function () {
+  const root = document.documentElement;
+  const req = root.requestFullscreen || root.webkitRequestFullscreen;
+  const exit = document.exitFullscreen || document.webkitExitFullscreen;
+  if (!req || !exit) { el.fs.style.display = 'none'; return; }
+  const isFs = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+  const sync = () => el.fs.setAttribute('aria-pressed', isFs());
+  el.fs.addEventListener('click', () => {
+    try {
+      if (isFs()) exit.call(document);
+      else { const r = req.call(root); if (r && r.catch) r.catch(() => toast('Fullscreen unavailable')); }
+    } catch (e) { toast('Fullscreen unavailable'); }
+  });
+  document.addEventListener('fullscreenchange', sync); document.addEventListener('webkitfullscreenchange', sync);
+})();
+// the sound button starts "off": show the muted glyph
+el.sound.querySelector('.on').style.display = 'none'; el.sound.querySelector('.off').style.display = '';
+
+// ================================================================== RESIZE
+function resize() {
+  const W = innerWidth, H = innerHeight;
+  renderer.setPixelRatio(pixelRatio); renderer.setSize(W, H, false);
+  camera.aspect = W / H;
+  camera.setViewOffset(W, H, 0, Math.round(H * 0.075), W, H);   // nudge the cup up, clear of the dock
+  camera.updateProjectionMatrix();
+  uScale.value = (H * pixelRatio) / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+  bokehGroup.userData.mat.uniforms.uDpr.value = pixelRatio;
+}
+addEventListener('resize', resize); resize();
+
+// ================================================================== PER-FRAME UPDATES
+const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), vRight = new THREE.Vector3(), vFwd = new THREE.Vector3();
+let prevPitch = 0;
+
+function updateSurface(v, dt, t) {
+  const s = v.surf, pos = s.geo.attributes.position.array, R = v.surfR;
+  const sl = s.slosh;
+  sl.vx += (-46 * sl.x - 2.4 * sl.vx) * dt; sl.vz += (-46 * sl.z - 2.4 * sl.vz) * dt; sl.x += sl.vx * dt; sl.z += sl.vz * dt;
+  const ix = impact.x / R, iz = impact.z / R;
+  const flow = (S.state === 'pouring' && P.phase === 'flow') ? P.flow : 0;
+  if (flow > 0.2) { s.emit -= dt; if (s.emit <= 0) { s.emit = 0.11; s.ripples.push({ x: ix, z: iz, age: 0, amp: 0.0075 * flow }); } }
+  for (let i = s.ripples.length - 1; i >= 0; i--) { s.ripples[i].age += dt; if (s.ripples[i].age > 2.8) s.ripples.splice(i, 1); }
+  const rips = s.ripples, nr = rips.length;
+  for (let k = 0; k < s.n; k++) {
+    const x = s.ux[k], z = s.uz[k];
+    let h = 0;
+    for (let q = 0; q < nr; q++) {
+      const rp = rips[q], dx = x - rp.x, dz = z - rp.z, d = Math.sqrt(dx * dx + dz * dz), ph = d - 1.05 * rp.age;
+      if (ph > 0.55 || ph < -0.55) continue;
+      h += rp.amp * Math.exp(-rp.age * 1.25) * Math.exp(-ph * ph * 20) * Math.cos(ph * 15) / (1 + d * 1.6);
+    }
+    h += sl.x * x + sl.z * z;
+    h -= S.swirl * 0.008 * Math.exp(-s.ud[k] * s.ud[k] * 5);                       // NEW: faint vortex dip while swirling
+    h += 0.0016 * Math.sin(x * 4.2 + t * 0.9) * Math.cos(z * 3.6 - t * 0.7);        // living shimmer
+    if (flow > 0) {
+      const dx = x - ix, dz = z - iz, d2 = dx * dx + dz * dz;
+      h -= flow * 0.016 * Math.exp(-d2 * 90);                                          // dimple under the stream
+      h += flow * 0.0035 * Math.sin(Math.sqrt(d2) * 38 - t * 26) * Math.exp(-d2 * 14);
+    }
+    const r = s.ud[k]; h *= 1 - 0.55 * r * r * r * r;
+    pos[k * 3 + 1] = h;
+  }
+  s.geo.attributes.position.needsUpdate = true; s.geo.computeVertexNormals();
+  weldSeam(s.geo, NR + 1, SSEG);
+  const nn = s.geo.attributes.normal.array; let ax = 0, ay = 0, az = 0;
+  for (let j = 0; j <= SSEG; j++) { ax += nn[j * 3]; ay += nn[j * 3 + 1]; az += nn[j * 3 + 2]; }
+  for (let j = 0; j <= SSEG; j++) { nn[j * 3] = ax; nn[j * 3 + 1] = ay; nn[j * 3 + 2] = az; }
+  s.geo.attributes.normal.needsUpdate = true;
+}
+
+function updateSteam(dt, t) {
+  const present = liquidPresent();
+  const intensity = (present ? clamp(smooth(0.12, 0.9, S.temp) + S.steamBoost * 0.6, 0, 1.4) * smooth(0.02, 0.18, S.level - A.floorY) : 0) * mood.steam;   // mood.steam: NEW
+  tmpV.set(0, S.level, 0); A.root.localToWorld(tmpV);
+  const sx = tmpV.x, sy = tmpV.y, sz = tmpV.z, R = A.surfR;
+  steamAcc += dt * 19 * intensity;
+  for (let i = 0; i < STEAM_N; i++) {
+    const p = sd[i];
+    if (p.age >= p.life && steamAcc >= 1) {
+      steamAcc -= 1;
+      const a = Math.random() * 6.283, rr = Math.sqrt(Math.random()) * 0.7 * R;
+      p.x = sx + Math.cos(a) * rr; p.z = sz + Math.sin(a) * rr; p.y = sy + 0.03;
+      p.age = 0; p.life = rand(3.2, 5.4); p.seed = Math.random() * 100; p.s0 = rand(0.16, 0.28); p.vy = rand(0.28, 0.42) * (1 + S.steamBoost * 0.7);
+    }
+    if (p.age < p.life) {
+      p.age += dt; const u = p.age / p.life;
+      p.y += p.vy * dt * (1 - 0.4 * u);
+      p.x += (Math.sin(t * 0.8 + p.seed) * 0.10 + 0.035) * dt * (0.4 + u * 1.2);
+      p.z += Math.cos(t * 0.65 + p.seed * 1.7) * 0.09 * dt * (0.4 + u * 1.2);
+      const a = smooth(0, 0.16, u) * Math.pow(1 - u, 1.4) * 0.20 * Math.min(1.2, 0.35 + intensity);
+      steam.pos[i * 3] = p.x; steam.pos[i * 3 + 1] = p.y; steam.pos[i * 3 + 2] = p.z;
+      steam.size[i] = p.s0 * (1 + 3.2 * u); steam.alpha[i] = a;
+    } else steam.alpha[i] = 0;
+  }
+  flush(steam);
+}
+
+function updateDrops(dt) {
+  const flowing = S.state === 'pouring' && P.phase === 'flow';
+  const surfY = A.root.position.y + S.level;
+  if (flowing) dropAcc += dt * 55 * P.flow;
+  for (let i = 0; i < DROP_N; i++) {
+    const p = dd[i];
+    if (!p.on && dropAcc >= 1) {
+      dropAcc -= 1; p.on = true; p.age = 0; p.life = rand(0.4, 0.8);
+      const a = Math.random() * 6.283, sp = rand(0.25, 0.95);
+      p.x = impact.x; p.z = impact.z; p.y = surfY + 0.02; p.vx = Math.cos(a) * sp; p.vz = Math.sin(a) * sp; p.vy = rand(1.3, 2.6); p.s = rand(0.03, 0.06);
+    }
+    if (p.on) {
+      p.age += dt; p.vy -= 9 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+      if (p.y < surfY || p.age > p.life) { p.on = false; drops.alpha[i] = 0; continue; }
+      drops.pos[i * 3] = p.x; drops.pos[i * 3 + 1] = p.y; drops.pos[i * 3 + 2] = p.z; drops.size[i] = p.s; drops.alpha[i] = 0.9 * (1 - p.age / p.life);
+    } else drops.alpha[i] = 0;
+  }
+  dropAcc = Math.min(dropAcc, 4);
+  flush(drops);
+}
+function burstDrops(n) { dropAcc += n; }
+
+function updateBubbles(dt) {
+  const flowing = S.state === 'pouring' && P.phase === 'flow';
+  if (flowing) bubAcc += dt * 24 * P.flow;
+  // NEW: idle foam – extra bubbles form on the crema, drift with the swirl and gently pop
+  const present = liquidPresent();
+  if (present && !flowing) popAcc += dt * 2.4 * S.crema * (0.4 + 0.6 * S.temp) * (A.glass ? 0.8 : 1);
+  const R = A.surfR * 0.93, y = S.level + 0.014;
+  for (let i = 0; i < BUB_N; i++) {
+    const p = bd[i];
+    if (p.on && !present) { p.on = false; bubbles.alpha[i] = 0; continue; }   // cup emptied → clear foam
+    if (!p.on && (bubAcc >= 1 || popAcc >= 1)) {
+      if (bubAcc >= 1) {                       // bubbles shed by the stream at the impact point
+        bubAcc -= 1; p.on = true; p.age = 0; p.life = rand(2.6, 5.2); p.pop = false;
+        const a = Math.random() * 6.283, d = rand(0.04, 0.2), sp = rand(0.05, 0.22);
+        p.x = impact.x + Math.cos(a) * d; p.z = impact.z + Math.sin(a) * d; p.vx = Math.cos(a) * sp; p.vz = Math.sin(a) * sp; p.s = rand(0.05, 0.12);
+      } else {                                 // NEW: idle bubble somewhere on the surface (denser toward the rim)
+        popAcc -= 1; p.on = true; p.age = 0; p.life = rand(2.5, 6); p.pop = true;
+        const a = Math.random() * 6.283, d = Math.pow(Math.random(), 0.45) * A.surfR * 0.9;
+        p.x = Math.cos(a) * d; p.z = Math.sin(a) * d; p.vx = p.vz = 0; p.s = rand(0.04, 0.1);
+      }
+    }
+    if (p.on) {
+      p.age += dt; const u = p.age / p.life; if (u >= 1) { p.on = false; bubbles.alpha[i] = 0; continue; }
+      const damping = Math.exp(-dt * 1.6); p.vx *= damping; p.vz *= damping; p.x += p.vx * dt; p.z += p.vz * dt;
+      // NEW: the swirl carries foam around the cup axis (same sense as the crema texture rotation)
+      const sw = S.swirl * dt, cs = Math.cos(sw), sn = Math.sin(sw), rx = p.x * cs - p.z * sn; p.z = p.x * sn + p.z * cs; p.x = rx;
+      const d = Math.hypot(p.x, p.z); if (d > R) { p.x *= R / d; p.z *= R / d; p.vx = p.vz = 0; }
+      tmpV.set(p.x, y, p.z); A.root.localToWorld(tmpV);
+      bubbles.pos[i * 3] = tmpV.x; bubbles.pos[i * 3 + 1] = tmpV.y; bubbles.pos[i * 3 + 2] = tmpV.z;
+      if (p.pop) {   // NEW: form (grow in) → hold → pop (brief swell, then vanish)
+        bubbles.size[i] = p.s * (0.35 + 0.65 * smooth(0, 0.15, u)) * (1 + 0.4 * smooth(0.9, 1, u));
+        bubbles.alpha[i] = smooth(0, 0.1, u) * (1 - smooth(0.93, 1, u)) * 0.8;
+      } else { bubbles.size[i] = p.s; bubbles.alpha[i] = smooth(0, 0.06, u) * (1 - smooth(0.6, 1, u)) * 0.85; }
+    } else bubbles.alpha[i] = 0;
+  }
+  bubAcc = Math.min(bubAcc, 4); popAcc = Math.min(popAcc, 3);
+  flush(bubbles);
+}
+
+// ================================================================== MAIN UPDATE
+let T = 0, introT = 0, firstFrame = true, autoPourAt = -1;
+let ringP = -1, ringOn = false;   // NEW: pour-ring state cache
+const perf = { acc: 0, n: 0 };
+
+function update(dt) {
+  T += dt; introT += dt;
+  applyMood(dt);   // NEW: ease lighting / exposure toward the selected mood
+  // ---------------- state machine
+  const rg = range();
+  if (S.state === 'pouring') {
+    const worldSurface = A.root.position.y + S.level;
+    S.temp = 1;
+    if (P.phase === 'start') {
+      P.flow = Math.min(1, P.flow + dt / 0.3); P.yBot -= 16 * dt;
+      if (P.yBot <= worldSurface) { P.yBot = worldSurface; P.phase = 'flow'; burstDrops(24); A.surf.ripples.push({ x: impact.x / A.surfR, z: impact.z / A.surfR, age: 0, amp: 0.012 }); }
+    } else if (P.phase === 'flow') {
+      P.flow = Math.min(1, P.flow + dt / 0.3); P.yBot = worldSurface;
+      const remain = A.fillMax - S.level, rate = rg / 4.8 * Math.min(1, 0.3 + remain / 0.25);
+      S.level = Math.min(A.fillMax, S.level + rate * dt * P.flow);
+      S.crema = Math.min(1, S.crema + dt * 0.2 * (0.35 + 0.65 * ((S.level - A.floorY) / rg)));
+      if (S.level >= A.fillMax) { P.phase = 'end'; }
+    } else if (P.phase === 'end') {
+      P.flow = Math.max(0, P.flow - dt / 0.35); P.yTop -= 18 * dt; P.yBot = worldSurface;
+      if (P.yTop <= P.yBot + 0.03 || P.flow <= 0.02) { P.phase = 'none'; P.flow = 0; streamMesh.visible = false; S.state = 'idle'; A.surf.ripples.push({ x: 0, z: 0, age: 0, amp: 0.01 });
+        S.swirl = Math.max(S.swirl, 0.6); showLastPoured(); syncUI(); }   // NEW: kick off the swirl + show timestamp
+    }
+  } else if (S.state === 'draining') {
+    S.level -= rg / 0.9 * dt; S.crema = Math.max(0, S.crema - dt * 1.3);
+    if (S.level <= A.floorY) { S.level = A.floorY; S.crema = 0; S.state = 'idle'; syncUI(); if (S.queued) { S.queued = false; startPour(); } }
+  } else if (S.state === 'sipping') {
+    S.sipT += dt; const t = S.sipT;
+    S.lift = smooth(0, 0.9, t) * (1 - smooth(2.1, 3.3, t));
+    S.tilt = smooth(0.5, 1.3, t) * (1 - smooth(1.9, 2.7, t));
+    if (!S.sipDropped && t > 1.3) {
+      S.sipDropped = true; S.sipTo = Math.max(A.floorY, S.level - Math.min(rg * 0.18, S.level - A.floorY));
+      S.steamBoost = 1; A.surf.slosh.vx += 0.18; A.surf.slosh.vz -= 0.12; A.surf.ripples.push({ x: 0, z: 0, age: 0, amp: 0.012 });
+    }
+    if (S.sipDropped) S.level = damp(S.level, S.sipTo, 3.2, dt);
+    if (t > 3.4) { S.state = 'idle'; S.lift = 0; S.tilt = 0; S.level = S.sipTo; syncUI(); }
+  } else {
+    S.lift = 0; S.tilt = 0;
+  }
+  // NEW: pour progress ring (fraction of a full cup) – only tracked while pouring so it fades out at full
+  if (S.state === 'pouring') {
+    const pf = clamp((S.level - A.floorY) / rg);
+    if (Math.abs(pf - ringP) > 0.002) { ringP = pf; el.pour.style.setProperty('--p', pf.toFixed(3)); }
+  }
+  const pouringNow = S.state === 'pouring';
+  if (pouringNow !== ringOn) { ringOn = pouringNow; el.pour.classList.toggle('pouring', pouringNow); }
+  // temperature, crema settle, steam gust decay
+  S.temp = Math.max(0.15, S.temp - dt / 150);
+  if (S.state === 'idle' || S.state === 'sipping') S.crema += ((liquidPresent() ? 1 : 0) - S.crema) * (1 - Math.exp(-dt * 0.9));
+  S.steamBoost = Math.max(0, S.steamBoost - dt * 0.5);
+  S.flowSmooth = damp(S.flowSmooth, S.state === 'pouring' ? P.flow : 0, 12, dt);
+
+  // ---------------- vessel swap
+  if (S.swapTo) {
+    const dur1 = 0.22, dur2 = 0.5;
+    S.swap += dt;
+    if (S.swap < dur1) A.stage.scale.setScalar(Math.max(0.001, 1 - smooth(0, dur1, S.swap)));
+    else {
+      if (A !== S.swapTo) {
+        const frac = (S.level - A.floorY) / (A.fillMax - A.floorY);
+        A.stage.visible = false; A.stage.scale.setScalar(1);
+        A = S.swapTo; A.stage.visible = true; S.level = A.floorY + frac * (A.fillMax - A.floorY); lastSig = '';
+        A.root.quaternion.identity(); syncUI();
+      }
+      const u = clamp((S.swap - dur1) / dur2); A.stage.scale.setScalar(Math.max(0.001, easeOutBack(u)));
+      if (u >= 1) { A.stage.scale.setScalar(1); S.swap = 0; S.swapTo = null; }
+    }
+  }
+
+  // ---------------- hop (tap bounce) spring
+  hop.v += (-160 * hop.y - 9 * hop.v) * dt; hop.y += hop.v * dt;
+
+  // ---------------- pointer tilt / hover
+  const mouseHover = ptr.inside && !ptr.dragging && ptr.type === 'mouse';
+  if (mouseHover || (ptr.inside && ptr.dragging === false && ptr.type !== 'mouse')) { /* hover only for mouse */ }
+  if (mouseHover) { ptr.hoverT = hitTest() ? 1 : 0; } else ptr.hoverT = 0;
+  canvas.classList.toggle('hover', ptr.hoverT > 0);
+  ptr.hover = damp(ptr.hover, ptr.hoverT, 8, dt);
+  const lean = mouseHover ? 0.35 + 0.65 * ptr.hover : 0;
+  ptr.tx = damp(ptr.tx, ptr.x * lean, 5, dt); ptr.ty = damp(ptr.ty, ptr.y * lean, 5, dt);
+  const th = cam.theta;
+  vRight.set(Math.cos(th), 0, -Math.sin(th)); vFwd.set(Math.sin(th), 0, Math.cos(th));
+  const pitch = -ptr.ty * 0.06 + S.tilt * 0.17, roll = -ptr.tx * 0.06;
+  qa.setFromAxisAngle(vRight, pitch); qb.setFromAxisAngle(vFwd, roll);
+  A.root.quaternion.copy(qb).multiply(qa);
+  A.root.position.y = A.baseY + S.lift * 0.5 + hop.y * 0.06;
+  // tilting the cup sloshes the coffee
+  const dP = pitch - prevPitch; prevPitch = pitch;
+  const sl = A.surf.slosh; sl.vx += vFwd.x * dP * 9; sl.vz += vFwd.z * dP * 9;
+  A.root.updateMatrixWorld(true);
+
+  // hover glow
+  for (const m of A.glow) m.emissive.setRGB(0.07 * ptr.hover, 0.04 * ptr.hover, 0.012 * ptr.hover);
+  if (A.specMat) A.specMat.envMapIntensity = 5 + 2.5 * ptr.hover;
+
+  // ---------------- liquid geometry
+  const present = liquidPresent();
+  for (const o of A.liquidObjs) o.visible = present;
+  A.surfR = A.liquidR(S.level);
+  // NEW: condensation builds on the glass while it holds hot coffee, clears when emptied
+  S.cond = present ? Math.min(1, S.cond + dt / 14) : Math.max(0, S.cond - dt / 3);
+  const cond = vessels.glass.cond; cond.count = Math.floor(S.cond * COND_N); cond.visible = cond.count > 0;
+  if (present) {
+    updateLiquidBody(A, S.level);
+    const s = A.surf;
+    s.mesh.position.y = S.level; s.crema.position.y = S.level + 0.002;
+    s.mesh.scale.set(A.surfR, 1, A.surfR); s.crema.scale.copy(s.mesh.scale);
+    s.cremaMat.opacity = clamp(S.crema * (0.58 + 0.42 * S.temp), 0, 0.97);
+    // NEW: continuous calm swirl – fast right after the pour, easing to a slow drift that slows further as the coffee cools
+    const swirlTarget = (S.state === 'pouring' ? 0.35 : 0.04 + 0.10 * S.temp) + 0.05 * S.steamBoost;
+    S.swirl = damp(S.swirl, swirlTarget, S.state === 'pouring' ? 3 : 0.35, dt);
+    cremaTex.rotation += dt * S.swirl;
+    updateSurface(A, dt, T);
+  }
+
+  // ---------------- stream
+  impact.a += dt * 1.3; const ir = 0.09 * (A.glass ? 0.7 : 1);
+  impact.x = Math.cos(impact.a) * ir; impact.z = Math.sin(impact.a) * ir;
+  if (S.state === 'pouring' && P.flow > 0.005 && P.yTop - P.yBot > 0.03) {
+    streamMesh.visible = true;
+    tmpV.set(impact.x, 0, impact.z); A.root.localToWorld(tmpV);
+    updateStream(P.yTop, P.yBot, P.flow, T, tmpV.x, tmpV.z);
+  } else streamMesh.visible = false;
+
+  // ---------------- particles
+  updateSteam(dt, T); updateDrops(dt); updateBubbles(dt); updateHaze(T);   // updateHaze: NEW
+  bokehGroup.rotation.y += dt * 0.02; bokehGroup.userData.mat.uniforms.uTime.value = T;
+
+  // ---------------- audio
+  Snd.update(dt, S.flowSmooth, (S.level - A.floorY) / Math.max(0.001, range()), present ? clamp(S.temp + S.steamBoost, 0, 1) : 0);
+
+  // ---------------- camera
+  cam.idle += dt;
+  if (!ptr.dragging) {
+    cam.theta += cam.vTheta * dt; cam.phi = clamp(cam.phi + cam.vPhi * dt, 0.38, 1.45);
+    const k = Math.exp(-3.5 * dt); cam.vTheta *= k; cam.vPhi *= k;
+    if (cam.auto && cam.idle > 1.2) cam.theta += 0.085 * mood.rot * dt;   // mood.rot: NEW
+  }
+  const aspect = camera.aspect;
+  const fitT = Math.max(1, (A.halfW * 3.45) / (aspect * cam.dist));
+  fitCur = damp(fitCur, fitT, 4, dt);
+  const e = 1 - Math.pow(1 - clamp(introT / 2.6), 3);                 // cinematic intro ease
+  const dist = cam.dist * fitCur * (1 + (1 - e) * 0.5), phi = cam.phi + (1 - e) * 0.22;
+  const centerY = 0.95 + (A.id === 'glass' ? 0.08 : 0) + S.lift * 0.15;
+  camTarget.y = damp(camTarget.y, centerY, 4, dt);
+  camera.position.set(
+    camTarget.x + dist * Math.sin(phi) * Math.sin(cam.theta),
+    camTarget.y + dist * Math.cos(phi),
+    camTarget.z + dist * Math.sin(phi) * Math.cos(cam.theta));
+  camera.lookAt(camTarget);
+
+  // gentle first-run ritual: pour once automatically after the reveal
+  if (autoPourAt > 0 && T > autoPourAt && !S.touched && S.state === 'idle') { autoPourAt = -1; startPour(); S.touched = false; document.body.classList.remove('touched'); }
+}
+
+// ================================================================== LOOP
+let last = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  update(dt);
+  renderer.render(scene, camera);
+  if (firstFrame) { firstFrame = false; revealUI(); autoPourAt = T + 2.6; }
+  // adaptive resolution: back off if the device struggles
+  perf.acc += dt; perf.n++;
+  if (perf.n >= 90) {
+    const avg = perf.acc / perf.n; perf.acc = 0; perf.n = 0;
+    if (avg > 0.026 && pixelRatio > 1) { pixelRatio = Math.max(1, pixelRatio - 0.25); resize(); }
+  }
+}
+syncUI();
+requestAnimationFrame((t) => { last = t; frame(t); });
+
+})();
+</script>
+<noscript><style>#loader{display:none}</style><p style="position:fixed;inset:0;display:grid;place-items:center;margin:0">Please enable JavaScript to pour your coffee ☕</p></noscript>
+</body>
+</html>
