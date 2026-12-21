@@ -8,15 +8,61 @@
     (GitHub Pages, Netlify, Cloudflare Pages, Vercel, plain nginx…). No build step.
   • Before publishing, replace every "YOUR-DOMAIN.example" below with your real domain.
 
-  CUSTOM SOCIAL PREVIEW IMAGE (og:image / twitter:image)
-  • Make a 1200×630 JPG (≈ under 300 KB). A great still: open the page, let the pour finish,
-    size the browser window to roughly 1200×630 and take a screenshot.
-  • Save it as og-image.jpg in the SAME folder as index.html, then keep the meta tags below pointing at
-    https://YOUR-DOMAIN.example/og-image.jpg  (or paste any other absolute https:// image URL).
-  • Social scrapers (Facebook, X, LinkedIn, Slack, iMessage, WhatsApp) need an ABSOLUTE https URL —
-    a relative path like "og-image.jpg" will not work in og:image.
-  • After deploying, force a refresh of cached previews with the Facebook Sharing Debugger,
-    LinkedIn Post Inspector, or the X card validator.
+  ======================================================================================
+  OPEN GRAPH / SOCIAL PREVIEW IMAGE — SETUP GUIDE
+  ======================================================================================
+  The tags in <head> point at  https://YOUR-DOMAIN.example/og-image.jpg
+  Until that file exists (and the domain is replaced) links will share without a picture.
+
+  STEP 1 — Image specs
+    • Size ........ 1200 × 630 px (1.91 : 1). Works for Facebook, LinkedIn, X, Slack, WhatsApp, iMessage, Discord.
+    • Format ...... JPG (preferred) or PNG. Keep it under ~300 KB so WhatsApp/Messenger don't skip it.
+    • Filename .... og-image.jpg   (if you use .png, change the extension AND og:image:type in the tags below)
+    • Location .... the SAME folder as index.html, so it is served at https://YOUR-DOMAIN.example/og-image.jpg
+
+  STEP 2 — Create the image (pick one)
+    A) BUILT-IN CAPTURE (fastest, recommended)
+         1. Open  index.html?og   in desktop Chrome/Edge/Firefox. This hides the UI, locks a cinematic camera
+            (≈18° around, ≈31° above the cup, tight framing) and automatically pours a cup.
+         2. Wait ~8 seconds, until the pour has finished and the steam is established.
+         3. Press the  O  key. The page renders the scene at exactly 1200 × 630 on its warm background and
+            downloads og-image.jpg. (Pressing O on the normal page works too, once a cup is poured.)
+         4. Drop og-image.jpg next to index.html. Done.
+    B) MANUAL SCREENSHOT (if you want a different angle)
+         1. Open DevTools → device toolbar → "Responsive", set 1200 × 630, DPR 1 (or size the window to that).
+         2. Add ?og to the URL for a clean UI-free frame, or hide the dock yourself.
+         3. Let the pour finish. Choose a camera ≈ 30–35° above the cup with the handle toward the right;
+            keep the steam inside the top third of the frame. Pick Cozy mood for extra steam, Focus for crisper light.
+         4. Screenshot (DevTools: Cmd/Ctrl+Shift+P → "Capture screenshot"), crop to 1200 × 630, export as JPG.
+    C) ART-DIRECTED STILL (photographer / illustrator / AI image generator) — use this brief:
+         "Premium, photorealistic close-up of a cream-white ceramic coffee cup with a thin gold rim on a matching
+          saucer, freshly filled with dark barako coffee topped with a rich golden-tan crema full of tiny bubbles.
+          Soft white steam curls upward. Warm golden key light from the upper left, gentle amber rim light behind,
+          deep chocolate-brown gradient background with faint golden bokeh. Camera about 30° above the cup, handle
+          on the right, cup slightly left of center with calm negative space on the right. Shallow depth of field,
+          cinematic, appetizing, no text, no logos. 1200×630."
+
+  STEP 3 — Point the tags at your real domain
+    Search & replace  YOUR-DOMAIN.example  (6 places: canonical, og:url, og:image, og:image:secure_url,
+    twitter:image, and the JSON-LD "url"). URLs must be ABSOLUTE https:// — Facebook, X, LinkedIn, Slack and
+    WhatsApp ignore relative paths like "og-image.jpg".
+
+  STEP 4 — Check and refresh previews
+    Facebook Sharing Debugger · LinkedIn Post Inspector · X/Twitter card validator · opengraph.xyz.
+    Social networks cache previews, so use those tools to re-scrape after you upload the image.
+
+  EXAMPLE — exact tags once the domain is replaced (illustrative domain "kape.coffee"):
+    <link rel="canonical" href="https://kape.coffee/">
+    <meta property="og:url" content="https://kape.coffee/">
+    <meta property="og:image" content="https://kape.coffee/og-image.jpg">
+    <meta property="og:image:secure_url" content="https://kape.coffee/og-image.jpg">
+    <meta property="og:image:type" content="image/jpeg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:image" content="https://kape.coffee/og-image.jpg">
+  Hosting in a sub-folder (e.g. https://example.com/kape/)? Use that full path everywhere, e.g.
+  https://example.com/kape/og-image.jpg
 -->
 <html lang="en">
 <head>
@@ -29,7 +75,7 @@
 <meta name="description" content="Kape is a calming interactive 3D coffee ritual: pour a rich, steaming cup of barako-style coffee, watch the crema form, take a sip, and orbit the cup. Runs in your browser — no install.">
 <meta name="robots" content="index, follow">
 <meta name="author" content="Kape">
-<link rel="canonical" href="https://YOUR-DOMAIN.example/"><!-- TODO: your real URL -->
+<link rel="canonical" href="https://YOUR-DOMAIN.example/"><!-- STEP 3: your real absolute URL (see guide at top) -->
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>☕</text></svg>">
 
 <!-- ===== Open Graph (Facebook, LinkedIn, Slack, WhatsApp, iMessage…) ===== -->
@@ -37,8 +83,11 @@
 <meta property="og:site_name" content="Kape">
 <meta property="og:title" content="Kape — a daily pour">
 <meta property="og:description" content="Pour, sip and orbit a steaming cup of coffee in beautiful interactive 3D. A small morning ritual for your browser.">
-<meta property="og:url" content="https://YOUR-DOMAIN.example/"><!-- TODO: your real URL -->
-<meta property="og:image" content="https://YOUR-DOMAIN.example/og-image.jpg"><!-- TODO: add og-image.jpg (1200×630) or use any absolute image URL -->
+<meta property="og:url" content="https://YOUR-DOMAIN.example/"><!-- STEP 3: same URL as canonical -->
+<!-- og:image → the file og-image.jpg that lives next to index.html (STEP 1–2 in the guide at the top). Absolute https URL required. -->
+<meta property="og:image" content="https://YOUR-DOMAIN.example/og-image.jpg">
+<meta property="og:image:secure_url" content="https://YOUR-DOMAIN.example/og-image.jpg">
+<meta property="og:image:type" content="image/jpeg"><!-- use image/png if your file is og-image.png -->
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="A freshly poured cup of coffee with golden crema and rising steam, rendered in 3D">
@@ -48,7 +97,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Kape — a daily pour">
 <meta name="twitter:description" content="Pour, sip and orbit a steaming cup of coffee in beautiful interactive 3D.">
-<meta name="twitter:image" content="https://YOUR-DOMAIN.example/og-image.jpg"><!-- TODO: same image as og:image -->
+<meta name="twitter:image" content="https://YOUR-DOMAIN.example/og-image.jpg"><!-- same absolute image URL as og:image -->
 <meta name="twitter:image:alt" content="A freshly poured cup of coffee with golden crema and rising steam, rendered in 3D">
 
 <!-- ===== Structured data ===== -->
@@ -184,6 +233,9 @@
   .fbsteam:nth-of-type(2){animation-delay:1s}.fbsteam:nth-of-type(3){animation-delay:2s}
   @keyframes fbs{0%{transform:translateY(8px);opacity:0}35%{opacity:.7}100%{transform:translateY(-26px);opacity:0}}
   #fallback.empty .fbsteam{display:none}
+
+  /* NEW: ?og mode – clean, UI-free frame for taking the Open Graph screenshot (see guide at top) */
+  body.og .dock,body.og .brand,body.og .hint,body.og .toast{display:none!important}
 
   @media (max-width:520px){
     .cta{padding:0 26px}.ghost{padding:0 20px}.ico{width:44px;height:44px}
@@ -950,7 +1002,11 @@ const Snd = {
 };
 
 // ================================================================== CAMERA RIG + INPUT
-const cam = { theta: 0, phi: 1.02, dist: 8.6, vTheta: 0, vPhi: 0, auto: !reduceMotion, idle: 0, intro: 0 };
+// NEW: "?og" in the URL = Open Graph capture mode (UI hidden, fixed cinematic camera, no intro, no auto-rotate)
+const OG = /[?&]og(=|&|$)/.test(location.search);
+const OG_POSE = { theta: 0.32, phi: 1.03, dist: 7.0, targetY: 1.2 };   // shared by ?og mode and the O-key export
+const cam = { theta: 0, phi: 1.02, dist: 8.6, vTheta: 0, vPhi: 0, auto: !reduceMotion && !OG, idle: 0, intro: 0 };
+if (OG) { cam.theta = OG_POSE.theta; cam.phi = OG_POSE.phi; cam.dist = OG_POSE.dist; document.body.classList.add('og'); }
 const camTarget = new THREE.Vector3(0, 0.95, 0);
 const ptr = { x: 0, y: 0, inside: false, dragging: false, tx: 0, ty: 0, hover: 0, hoverT: 0, type: 'mouse' };
 const raycaster = new THREE.Raycaster(), ndc = new THREE.Vector2();
@@ -993,7 +1049,44 @@ addEventListener('keydown', (e) => {
   if (e.target && e.target.tagName === 'BUTTON') return;
   if (e.code === 'Space' || e.key === 'p' || e.key === 'P') { e.preventDefault(); startPour(); }
   else if (e.key === 's' || e.key === 'S') startSip();
+  else if (e.key === 'o' || e.key === 'O') captureOG();   // NEW: export og-image.jpg
 });
+
+// ------------------------------------------------------------------ NEW: Open Graph image export (press "O")
+// Renders the live scene at exactly 1200×630 from a fixed cinematic pose, composites it over the page's warm
+// background (the WebGL canvas itself is transparent) and downloads og-image.jpg. Needs a finished pour.
+function captureOG() {
+  if (!liquidPresent() || S.state === 'pouring') { toast('Let the pour finish, then press O'); return; }
+  const OW = 1200, OH = 630, P0 = OG_POSE, ty = P0.targetY;
+  renderer.setPixelRatio(1); renderer.setSize(OW, OH, false);
+  camera.aspect = OW / OH; camera.clearViewOffset(); camera.updateProjectionMatrix();
+  camera.position.set(P0.dist * Math.sin(P0.phi) * Math.sin(P0.theta), ty + P0.dist * Math.cos(P0.phi), P0.dist * Math.sin(P0.phi) * Math.cos(P0.theta));
+  camera.lookAt(0, ty, 0);
+  uScale.value = OH / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+  bokehGroup.userData.mat.uniforms.uDpr.value = 1;
+  renderer.render(scene, camera);
+
+  const out = document.createElement('canvas'); out.width = OW; out.height = OH;
+  const g = out.getContext('2d');
+  const bg = g.createRadialGradient(OW / 2, OH * 0.42, 0, OW / 2, OH * 0.42, OW * 0.62);   // same palette as the page CSS
+  bg.addColorStop(0, '#5a3420'); bg.addColorStop(0.48, '#341d11'); bg.addColorStop(1, '#1f1009');
+  g.fillStyle = bg; g.fillRect(0, 0, OW, OH);
+  const halo = g.createRadialGradient(OW / 2, OH * 0.52, 0, OW / 2, OH * 0.52, 380);
+  halo.addColorStop(0, 'rgba(255,170,84,0.20)'); halo.addColorStop(0.55, 'rgba(255,150,70,0.06)'); halo.addColorStop(1, 'rgba(255,150,70,0)');
+  g.fillStyle = halo; g.fillRect(0, 0, OW, OH);
+  g.drawImage(renderer.domElement, 0, 0, OW, OH);        // same task as render() → drawing buffer is still valid
+  g.fillStyle = 'rgba(230,184,104,0.85)'; g.font = '600 22px ui-sans-serif,system-ui,-apple-system,"Segoe UI",Arial,sans-serif';
+  if ('letterSpacing' in g) g.letterSpacing = '9px';
+  g.fillText('KAPE', 52, OH - 50);
+  resize();                                              // restore on-screen size, view offset and sprite scale
+
+  out.toBlob((b) => {
+    if (!b) { toast('Capture failed'); return; }
+    const url = URL.createObjectURL(b), a = document.createElement('a');
+    a.href = url; a.download = 'og-image.jpg'; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000); toast('Saved og-image.jpg (1200×630)');
+  }, 'image/jpeg', 0.92);
+}
 
 // buttons
 el.pour.addEventListener('click', startPour);
@@ -1034,7 +1127,7 @@ function resize() {
   const W = innerWidth, H = innerHeight;
   renderer.setPixelRatio(pixelRatio); renderer.setSize(W, H, false);
   camera.aspect = W / H;
-  camera.setViewOffset(W, H, 0, Math.round(H * 0.075), W, H);   // nudge the cup up, clear of the dock
+  camera.setViewOffset(W, H, 0, OG ? 0 : Math.round(H * 0.075), W, H);   // nudge the cup up, clear of the dock
   camera.updateProjectionMatrix();
   uScale.value = (H * pixelRatio) / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
   bokehGroup.userData.mat.uniforms.uDpr.value = pixelRatio;
@@ -1170,7 +1263,7 @@ function updateBubbles(dt) {
 }
 
 // ================================================================== MAIN UPDATE
-let T = 0, introT = 0, firstFrame = true, autoPourAt = -1;
+let T = 0, introT = OG ? 99 : 0, firstFrame = true, autoPourAt = -1;
 let ringP = -1, ringOn = false;   // NEW: pour-ring state cache
 const perf = { acc: 0, n: 0 };
 
@@ -1316,7 +1409,7 @@ function update(dt) {
   fitCur = damp(fitCur, fitT, 4, dt);
   const e = 1 - Math.pow(1 - clamp(introT / 2.6), 3);                 // cinematic intro ease
   const dist = cam.dist * fitCur * (1 + (1 - e) * 0.5), phi = cam.phi + (1 - e) * 0.22;
-  const centerY = 0.95 + (A.id === 'glass' ? 0.08 : 0) + S.lift * 0.15;
+  const centerY = (OG ? OG_POSE.targetY : 0.95) + (A.id === 'glass' ? 0.08 : 0) + S.lift * 0.15;
   camTarget.y = damp(camTarget.y, centerY, 4, dt);
   camera.position.set(
     camTarget.x + dist * Math.sin(phi) * Math.sin(cam.theta),
